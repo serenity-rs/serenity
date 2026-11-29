@@ -349,7 +349,7 @@
 <a href=#349 id=349 data-nosnippet>349</a>                </span>A: serde::de::MapAccess&lt;<span class="lifetime">'de</span>&gt;,
 <a href=#350 id=350 data-nosnippet>350</a>            {
 <a href=#351 id=351 data-nosnippet>351</a>                <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
-<a href=#352 id=352 data-nosnippet>352</a>                <span class="kw">while let </span><span class="prelude-val">Some</span>(key_str) = map.next_key::&lt;serde_cow::CowStr&lt;<span class="lifetime">'_</span>&gt;&gt;()<span class="question-mark">? </span>{
+<a href=#352 id=352 data-nosnippet>352</a>                <span class="kw">while let </span><span class="prelude-val">Some</span>(key_str) = map.next_key::&lt;CowStr&lt;<span class="lifetime">'_</span>&gt;&gt;()<span class="question-mark">? </span>{
 <a href=#353 id=353 data-nosnippet>353</a>                    <span class="kw">let </span>key_int = key_str.<span class="number">0</span>.parse::&lt;u8&gt;().map_err(serde::de::Error::custom)<span class="question-mark">?</span>;
 <a href=#354 id=354 data-nosnippet>354</a>                    <span class="kw">let </span>value = <span class="kw">match </span>InstallationContext(key_int) {
 <a href=#355 id=355 data-nosnippet>355</a>                        InstallationContext::Guild =&gt; {
