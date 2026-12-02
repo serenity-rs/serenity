@@ -1,8 +1,9 @@
 use std::borrow::Cow;
 use std::env::consts;
-use std::io::{Error as IoError, ErrorKind, Read};
+use std::io::{Error as IoError, ErrorKind, Read, Write};
 use std::time::{Duration, SystemTime};
 
+use base64::engine::{Config, Engine};
 use base64::prelude::BASE64_STANDARD;
 use base64::write::EncoderWriter;
 use flate2::read::ZlibDecoder;
@@ -158,8 +159,6 @@ impl Compression {
                 decoder,
                 compressed,
             } => {
-                use std::io::Write;
-
                 const ZLIB_SUFFIX: [u8; 4] = [0x00, 0x00, 0xFF, 0xFF];
 
                 compressed.extend_from_slice(slice);
@@ -185,8 +184,6 @@ impl Compression {
             Compression::Zstd {
                 decoder,
             } => {
-                use std::io::Write;
-
                 decoder.get_mut().clear();
                 decoder.write_all(slice).map_err(|why| {
                     warn!("Err decompressing bytes: {why:?}");
@@ -297,13 +294,20 @@ impl WsClient {
         let username = proxy.username();
         let password = proxy.password();
         if !username.is_empty() || password.is_some() {
-            use std::io::Write;
-
-            let mut header = "Basic ".as_bytes().to_vec();
+            let prefix = "Basic ".as_bytes();
             let username_bytes = Cow::from(percent_decode_str(username));
             let password_bytes = Cow::from(percent_decode_str(password.unwrap_or_default()));
+            let data_len = username_bytes.len() + password_bytes.len() + 1;
+
+            let engine = BASE64_STANDARD;
+            let header_size = base64::encoded_len(data_len, engine.config().encode_padding())
+                .and_then(|len| len.checked_add(prefix.len()))
+                .expect("buffer capacity overflow");
+
+            let mut header = Vec::with_capacity(header_size);
+            header.extend_from_slice(prefix);
             {
-                let mut encoder = EncoderWriter::new(&mut header, &BASE64_STANDARD);
+                let mut encoder = EncoderWriter::new(&mut header, &engine);
                 encoder.write_all(&username_bytes)?;
                 encoder.write_all(b":")?;
                 encoder.write_all(&password_bytes)?;
