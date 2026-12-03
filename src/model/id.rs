@@ -277,6 +277,8 @@ forward_fromstr_impl!(AnswerId, std::convert::identity);
 /// This user-definable identifier is not a snowflake; it is used to identify components in the
 /// response from an interaction. Ids must be between `1` and `2147483647` and must be unique
 /// within a message or modal. When not set, Ids are generated sequentially, avoiding existing Ids.
+///
+/// [Discord docs](https://docs.discord.com/developers/components/reference#anatomy-of-a-component)
 #[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, PartialOrd, Ord, Deserialize, Serialize)]
 #[repr(Rust, packed)]
