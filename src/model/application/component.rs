@@ -256,7 +256,7 @@ bitflags! {
 /// [Discord docs](https://docs.discord.com/developers/components/reference#unfurled-media-item-content-scan-metadata-structure)
 #[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
 #[derive(Clone, Debug, Deserialize, Serialize)]
-#[non_exhaustive]
+#[cfg_attr(not(feature = "unstable_exhaustive_types"), non_exhaustive)]
 pub struct ContentScanMetadata {
     pub flags: Option<ContentScanMetadataFlags>,
 }
