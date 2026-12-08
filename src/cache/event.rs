@@ -484,8 +484,9 @@ impl CacheUpdate for ReadyEvent {
         let ready = self.ready.clone();
 
         for unavailable in ready.guilds {
-            cache.guilds.remove(&unavailable.id);
-            cache.unavailable_guilds.insert(unavailable.id, ());
+            if !cache.guilds.contains(&unavailable.id) {
+                cache.unavailable_guilds.insert(unavailable.id, ());
+            }
         }
 
         let shard_data = self.ready.shard.unwrap_or_else(|| ShardInfo::new(ShardId(1), 1));

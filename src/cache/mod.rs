@@ -880,4 +880,38 @@ mod test {
         // Assert that the channel's message cache no longer exists.
         assert!(!cache.messages.contains_key(&ChannelId::new(2)));
     }
+
+    #[test]
+    fn ready_update_keeps_guild_already_in_cache() {
+        let cache = Cache::new_with_settings(Settings::default());
+
+        let mut guild_create = GuildCreateEvent {
+            guild: Guild {
+                id: GuildId::new(1),
+                ..Default::default()
+            },
+        };
+        assert!(cache.update(&mut guild_create).is_none());
+
+        let mut ready = ReadyEvent {
+            ready: Ready {
+                version: 9,
+                user: CurrentUser::default(),
+                guilds: vec![UnavailableGuild {
+                    id: GuildId::new(1),
+                    unavailable: true,
+                }],
+                session_id: String::new(),
+                resume_gateway_url: String::new(),
+                shard: None,
+                application: PartialCurrentApplicationInfo {
+                    id: ApplicationId::new(2),
+                    flags: ApplicationFlags::default(),
+                },
+            },
+        };
+        assert!(ready.update(&cache).is_none());
+        assert!(cache.guilds.contains(&GuildId::new(1)));
+        assert!(!cache.unavailable_guilds.contains(&GuildId::new(1)));
+    }
 }
