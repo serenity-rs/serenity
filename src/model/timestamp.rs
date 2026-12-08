@@ -45,7 +45,7 @@ use time::{format_description::well_known::Rfc3339, serde::rfc3339, Duration, Of
 /// Discord's epoch starts at "2015-01-01T00:00:00+00:00"
 const DISCORD_EPOCH: u64 = 1_420_070_400_000;
 
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
 #[serde(transparent)]
 pub struct Timestamp(
@@ -54,6 +54,33 @@ pub struct Timestamp(
     #[serde(with = "rfc3339")]
     OffsetDateTime,
 );
+
+#[cfg(feature = "chrono")]
+fn truncate_to_millis(x: DateTime<Utc>) -> DateTime<Utc> {
+    Utc.timestamp_millis_opt(x.timestamp_millis()).single().unwrap_or(x)
+}
+
+#[cfg(not(feature = "chrono"))]
+fn truncate_to_millis(x: OffsetDateTime) -> OffsetDateTime {
+    let nanos = x.unix_timestamp_nanos() / 1_000_000 * 1_000_000;
+    match OffsetDateTime::from_unix_timestamp_nanos(nanos) {
+        Some(y) => y.to_offset(x.offset()),
+        None => x,
+    }
+}
+
+impl<'de> Deserialize<'de> for Timestamp {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[cfg(feature = "chrono")]
+        let x = DateTime::<Utc>::deserialize(deserializer)?;
+        #[cfg(not(feature = "chrono"))]
+        let x = rfc3339::deserialize(deserializer)?;
+        Ok(Self(truncate_to_millis(x)))
+    }
+}
 
 impl Timestamp {
     /// Creates a new [`Timestamp`] from the number of milliseconds since 1970.
@@ -129,7 +156,7 @@ impl Timestamp {
         let x = DateTime::parse_from_rfc3339(input).map_err(ParseError)?.with_timezone(&Utc);
         #[cfg(not(feature = "chrono"))]
         let x = OffsetDateTime::parse(input, &Rfc3339).map_err(ParseError)?;
-        Ok(Self(x))
+        Ok(Self(truncate_to_millis(x)))
     }
 
     #[must_use]
@@ -242,5 +269,17 @@ mod tests {
         } else {
             assert_eq!(timestamp.to_string(), "2016-04-30T11:18:25Z");
         }
+    }
+
+    #[test]
+    fn parse_truncates_to_milliseconds() {
+        let timestamp = Timestamp::parse("2016-04-30T11:18:25.796123Z").unwrap();
+        assert_eq!(timestamp.to_string(), "2016-04-30T11:18:25.796Z");
+    }
+
+    #[test]
+    fn deserialize_truncates_to_milliseconds() {
+        let timestamp: Timestamp = crate::json::from_str("\"2016-04-30T11:18:25.796123Z\"").unwrap();
+        assert_eq!(timestamp.to_string(), "2016-04-30T11:18:25.796Z");
     }
 }
