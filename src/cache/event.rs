@@ -95,6 +95,12 @@ impl CacheUpdate for GuildCreateEvent {
     type Output = ();
 
     fn update(&mut self, cache: &Cache) -> Option<()> {
+        if self.guild.unavailable {
+            cache.unavailable_guilds.insert(self.guild.id, ());
+            cache.guilds.remove(&self.guild.id);
+            return None;
+        }
+
         cache.unavailable_guilds.remove(&self.guild.id);
         let mut guild = self.guild.clone();
 

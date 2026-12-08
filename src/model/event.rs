@@ -175,13 +175,36 @@ pub struct GuildCreateEvent {
 // Manual impl needed to insert guild_id fields in GuildChannel, Member, Role
 impl<'de> Deserialize<'de> for GuildCreateEvent {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> StdResult<Self, D::Error> {
-        let mut guild: Guild = Guild::deserialize(deserializer)?;
-        guild.channels.values_mut().for_each(|x| x.guild_id = guild.id);
-        guild.members.values_mut().for_each(|x| x.guild_id = guild.id);
-        guild.roles.values_mut().for_each(|x| x.guild_id = guild.id);
-        Ok(Self {
-            guild,
-        })
+        #[derive(Deserialize)]
+        struct UnavailableGuildPayload {
+            id: GuildId,
+            unavailable: bool,
+        }
+
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum GuildCreatePayload {
+            Available(Box<Guild>),
+            Unavailable(Box<UnavailableGuildPayload>),
+        }
+
+        match GuildCreatePayload::deserialize(deserializer)? {
+            GuildCreatePayload::Available(mut guild) => {
+                guild.channels.values_mut().for_each(|x| x.guild_id = guild.id);
+                guild.members.values_mut().for_each(|x| x.guild_id = guild.id);
+                guild.roles.values_mut().for_each(|x| x.guild_id = guild.id);
+                Ok(Self {
+                    guild,
+                })
+            },
+            GuildCreatePayload::Unavailable(unavailable) => Ok(Self {
+                guild: Guild {
+                    id: unavailable.id,
+                    unavailable: unavailable.unavailable,
+                    ..Guild::default()
+                },
+            }),
+        }
     }
 }
 
@@ -1438,5 +1461,18 @@ impl Event {
             let map = serde_json::to_value(self).ok()?;
             Some(map.get("t")?.as_str()?.to_string())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guild_create_event_accepts_unavailable_guild() {
+        let event: GuildCreateEvent =
+            crate::json::from_str(r#"{"id":"123456789","unavailable":true}"#).unwrap();
+        assert_eq!(event.guild.id.to_string(), "123456789");
+        assert!(event.guild.unavailable);
     }
 }
