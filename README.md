@@ -103,7 +103,7 @@ Add the following to your `Cargo.toml` file:
 
 ```toml
 [dependencies]
-serenity = "0.13"
+serenity = "13"
 tokio = { version = "1.48.0", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -132,7 +132,7 @@ Cargo.toml:
 [dependencies.serenity]
 default-features = false
 features = ["pick", "your", "feature", "names", "here"]
-version = "0.13"
+version = "13"
 ```
 
 The default features are: `cache`, `framework`, and `rustls_backend`. Enabling `framework` also enables `gateway`,
@@ -201,7 +201,7 @@ features = [
     "framework",
     "rustls_backend",
 ]
-version = "0.13"
+version = "13"
 ```
 
 # Dependencies
