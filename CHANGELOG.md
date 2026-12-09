@@ -3,9 +3,11 @@
 All notable changes to this project will be documented in this file.
 This project mostly adheres to [Semantic Versioning][semver].
 
-## [0.13.0] - 2026-10-12
+## [13.0.0] - 2026-12-25
 
-Having been almost three years since the previous major version release, this is once again one of
+*If you're curious about the version jump, see [But first, why 13.0?](#but-first-why-130) below.*
+
+Having been over three years since the previous major version release, this is once again one of
 Serenity's largest updates, with over 300 PRs!
 
 Much of the development since 0.12 has been focused on performance, stability, reduced type sizes
@@ -62,11 +64,21 @@ Thanks to the following for their contributions:
 - [@wdgasterdeltarune]
 - [@xacrimon]
 
+### But first, why 13.0?
+
+Until now, Serenity has used 0.XX increments for major releases, so why the sudden jump?
+
+A zero major version is meant to indicate initial development. Serenity is now ten years old, and
+while the Discord API is constantly evolving, Serenity's own API is largely stable. It's a mature
+crate, used in production by bots serving thousands, and even millions, of guilds.
+
+Serenity is stable and production-ready, and it has been for a long time. As our 13th major
+release, we decided that 13.0 conveys the state of Serenity most accurately.
+
 ### Framework
 
-The standard framework was [deprecated in 0.12.1](/CHANGELOG.md#notable-changes) and has now
-been removed. [Poise](https://github.com/serenity-rs/poise) continues to be our recommended
-replacement.
+The standard framework was [deprecated in 0.12.1](#notable-changes) and has now been removed.
+[Poise](https://github.com/serenity-rs/poise) continues to be our recommended replacement.
 
 ### Bot Token
 
@@ -96,7 +108,7 @@ impl EventHandler for Handler {
 }
 ```
 
-Serenity 0.13:
+Serenity 13.0:
 ```rust
 #[async_trait]
 impl EventHandler for Handler {
@@ -122,7 +134,7 @@ Global data (user data) is now `Arc<dyn Any>` instead of `Arc<RwLock<TypeMap>>`.
 user more control over locking, removes boilerplate, is less confusing for beginners to learn, and
 improves compile time.
 
-In Serenity 0.13, simply define the user data struct and pass it to the `Client` builder:
+In Serenity 13.0, simply define the user data struct and pass it to the `Client` builder:
 ```rust
 struct UserData {
     message_count: AtomicUsize,
@@ -146,7 +158,7 @@ will result in a compiler error, rather than a runtime panic.
 `GuildChannel`, `PartialChannel`, and `ChannelId` have been divided into shared, channel-specific,
 and thread-specific types.
 
-| Serenity 0.12 | 0.13 Shared fields/methods | 0.13 Channel-exclusive | 0.13 Thread-exclusive |
+| Serenity 0.12 | 13.0 Shared fields/methods | 13.0 Channel-exclusive | 13.0 Thread-exclusive |
 | :--- | :---: | :---: | :---: |
 | `GuildChannel` | `BaseGuildChannel` | `GuildChannel` | `GuildThread` |
 | `PartialChannel` | `BaseInteractionChannel` | `InteractionChannel` | `InteractionThread` |
@@ -189,7 +201,7 @@ also offers convenience methods to access shared fields.
 
 `Cache::temp_obfuscated_channels` has been added for those using the `temp_cache` feature.
 
-| Serenity 0.12 | Serenity 0.13 |
+| Serenity 0.12 | Serenity 13.0 |
 | --- | --- |
 | `Guild::channels` | `Guild::viewable_channels` / `Guild::obfuscated_channels` |
 | `Channel::Guild` | `Channel::GuildViewable` / `Channel::GuildObfuscated` |
@@ -202,7 +214,7 @@ Collectors now take `&Context` instead of `&ShardMessenger`, and the feature-gat
 methods on various models have been moved into four traits: `CollectMessages`, `CollectReactions`,
 `CollectModalInteractions`, and `CollectComponentInteractions`.
 
-| Serenity 0.12 | Serenity 0.13 |
+| Serenity 0.12 | Serenity 13.0 |
 | --- | --- |
 | `msg.author.await_reply(&ctx.shard)` | `msg.author.id.collect_messages(ctx)` |
 | `react_msg.await_reaction(&ctx.shard)` | `react_msg.id.collect_reactions(ctx)` |
@@ -264,7 +276,7 @@ Many methods that take a snowflake Id have been moved to their respective Ids. I
 to have disappeared, check the relevant Id. This is particularly true for methods previously on
 `Guild`, `PartialGuild`, and `GuildChannel`. Several examples:
 
-| Serenity 0.12 | Serenity 0.13 |
+| Serenity 0.12 | Serenity 13.0 |
 | --- | --- |
 | `Guild::add_member` | `GuildId::add_member` |
 | `GuildChannel::create_forum_post` | `ChannelId::create_forum_post` |
@@ -281,14 +293,14 @@ Of particular note are `impl CacheHttp` and `impl Into<*Id>`:
 
 - `impl CacheHttp` --> `&Http`
 
-  | Serenity 0.12 | Serenity 0.13 |
+  | Serenity 0.12 | Serenity 13.0 |
   | --- | --- |
   | `channel_id.send_message(`<ins>**`&ctx`**</ins>`, builder).await` | `channel_id.send_message(`<ins>**`&ctx.http`**</ins>`, builder).await` |
   | `user_id.direct_message(`<ins>**`&ctx`**</ins>`, builder).await` | `user_id.direct_message(`<ins>**`&http`**</ins>`, builder).await` |
 
 - `impl Into<*Id>` --> `*Id`
 
-  | Serenity 0.12 | Serenity 0.13 |
+  | Serenity 0.12 | Serenity 13.0 |
   | --- | --- |
   | `guild_id.ban(&ctx, `<ins>**`user`**</ins>`, 0).await` | `guild_id.ban(&http, `<ins>**`user_id`**</ins>`, 0, None).await` |
   | `user.has_role(&ctx, `<ins>**`123456789`**</ins>`, `<ins>**`123456789`**</ins>`)` | `user.has_role(&ctx, `<ins>**`GuildId::new(123456789)`**</ins>`, `<ins>**`RoleId::new(123456789)`**</ins>`)` |
@@ -301,7 +313,7 @@ banning a member. This has been changed to `delete_message_seconds`. While the t
 from `u8` to `u32`, the parameter in the `GuildId` and `Member` methods changed from `dmd` to
 `dms`, a small change that could easily be overlooked.
 
-| Serenity 0.12 | Serenity 0.13 |
+| Serenity 0.12 | Serenity 13.0 |
 | --- | --- |
 | `member.ban(&http, `<ins>**`4`**</ins>`).await` | `member.ban(&http, `<ins>**`345600`**</ins>`, None).await` |
 
@@ -6239,7 +6251,7 @@ Initial commit.
 
 <!-- COMPARISONS -->
 
-[0.13.0]: https://github.com/serenity-rs/serenity/compare/v0.12.5...v0.13.0
+[13.0.0]: https://github.com/serenity-rs/serenity/compare/v0.12.5...v13.0.0
 [0.12.5]: https://github.com/serenity-rs/serenity/compare/v0.12.4...v0.12.5
 [0.12.4]: https://github.com/serenity-rs/serenity/compare/v0.12.3...v0.12.4
 [0.12.3]: https://github.com/serenity-rs/serenity/compare/v0.12.2...v0.12.3
