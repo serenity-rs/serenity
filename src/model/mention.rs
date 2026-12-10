@@ -196,6 +196,7 @@ mentionable!(value: Member, value.user.id);
 mentionable!(value: CurrentUser, value.id);
 mentionable!(value: User, value.id);
 mentionable!(value: Role, value.id);
+mentionable!(value: InteractionInvoker, value.user().id);
 
 mentionable!(value: ChannelId, value.widen());
 

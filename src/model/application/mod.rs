@@ -1,6 +1,7 @@
 //! Models about OAuth2 applications.
 
 use std::collections::HashMap;
+use std::fmt;
 
 mod command;
 pub use command::*;
@@ -18,6 +19,7 @@ mod oauth;
 pub use oauth::*;
 mod ping_interaction;
 pub use ping_interaction::*;
+mod shared_interaction_deser;
 
 use super::prelude::*;
 use crate::internal::hasher::BuildHasher;
@@ -84,6 +86,47 @@ pub struct CurrentApplicationInfo {
     pub guild: Option<PartialGuild>,
     pub redirect_uris: Option<Vec<String>>,
     pub interactions_endpoint_url: Option<String>,
+}
+
+/// A user or member that triggered an interaction.
+#[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InteractionInvoker {
+    Member(Box<Member>),
+    User(Box<User>),
+}
+
+impl InteractionInvoker {
+    /// Gets the `user` object for the invoking user.
+    ///
+    /// If this stores a member, gets the underlying user.
+    #[must_use]
+    pub fn user(&self) -> &User {
+        match self {
+            Self::User(user) => user,
+            Self::Member(member) => &member.user,
+        }
+    }
+
+    /// Gets the `member` data for the invoking user.
+    ///
+    /// **Note**: It is only present if the interaction is triggered in a guild.
+    #[must_use]
+    pub fn member(&self) -> Option<&Member> {
+        match self {
+            Self::User(_) => None,
+            Self::Member(member) => Some(member),
+        }
+    }
+}
+
+impl fmt::Display for InteractionInvoker {
+    /// Formats a string which will mention the user.
+    // This is in the format of: `<@USER_ID>`
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self.user(), f)
+    }
 }
 
 impl ApplicationId {

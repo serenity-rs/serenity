@@ -114,9 +114,9 @@ impl Interaction {
     pub fn user(&self) -> Option<&User> {
         match &self {
             Interaction::Ping(_) => None,
-            Interaction::Command(i) | Interaction::Autocomplete(i) => Some(&i.user),
-            Interaction::Component(i) => Some(&i.user),
-            Interaction::Modal(i) => Some(&i.user),
+            Interaction::Command(i) | Interaction::Autocomplete(i) => Some(i.user()),
+            Interaction::Component(i) => Some(i.user()),
+            Interaction::Modal(i) => Some(i.user()),
         }
     }
 
