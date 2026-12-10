@@ -167,6 +167,9 @@ pub struct Message {
     pub call: Option<Box<MessageCall>>,
     /// The custom client-side theme attached to a message.
     pub shared_client_theme: Option<Box<SharedClientTheme>>,
+    /// The user who triggered this message if not the [`Self::author`], e.g. the user who added
+    /// the bot for a bot join message.
+    pub actor: Option<Box<User>>,
     // Fields below only present in [`MessageCreateEvent`] and [`MessageUpdateEvent`].
     // https://docs.discord.com/developers/events/gateway-events#message-create-message-create-extra-fields
     /// The Id of the [`Guild`] that the message was sent in - unless it is an ephemeral message.
