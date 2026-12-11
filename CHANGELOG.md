@@ -401,6 +401,7 @@ Serenity now uses Rust edition 2024, with an MSRV of Rust 1.95.
 - [#3644](https://github.com/serenity-rs/serenity/pull/3644) Add `unstable_exhaustive_types` feature to disable all uses of `#[non_exhaustive]`
 - [#3646](https://github.com/serenity-rs/serenity/pull/3646) Add support for `components` type embeds
 - [#3650](https://github.com/serenity-rs/serenity/pull/3650) Add HTTP proxy support for gateway connections
+- [#3656](https://github.com/serenity-rs/serenity/pull/3656) Add `Message::actor` field
 
 ### Changes
 
@@ -620,6 +621,7 @@ Serenity now uses Rust edition 2024, with an MSRV of Rust 1.95.
 - [#3536](https://github.com/serenity-rs/serenity/pull/3536) Update docs for `Message::attachments` to clarify the behavior of components and embeds
 - [#3617](https://github.com/serenity-rs/serenity/pull/3617) Update docs for internal `enum_number!` macro
 - [#3624](https://github.com/serenity-rs/serenity/pull/3624) Update `Ready::guilds` documentation
+- [#3654](https://github.com/serenity-rs/serenity/pull/3654) Update repository examples
 
 ### Miscellaneous
 
