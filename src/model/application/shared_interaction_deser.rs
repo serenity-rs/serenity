@@ -35,7 +35,7 @@ impl<Data> SharedInteractionDeser<Data> {
         if let Some(guild_id) = self.guild_id {
             // roles require a guild id but discord doesn't include it here
             // members are `PartialMember` so there are no promises about the presence of a guild id
-            // channels are `GenericInteractionChannel` which have no guild id field
+            // channels' guild is already filled by discord
             resolved_fn(&mut self.data).roles.iter_mut().for_each(|r| r.guild_id = guild_id);
         }
     }
