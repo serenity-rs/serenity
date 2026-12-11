@@ -201,7 +201,6 @@ impl ModalInteraction {
     }
 }
 
-// Manual impl needed to insert guild_id into resolved Role's
 impl<'de> Deserialize<'de> for ModalInteraction {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> StdResult<Self, D::Error> {
         let mut shared = SharedInteractionDeser::<ModalInteractionData>::deserialize(deserializer)?;

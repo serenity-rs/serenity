@@ -215,7 +215,6 @@ impl CommandInteraction {
     }
 }
 
-// Manual impl needed to insert guild_id into resolved Role's
 impl<'de> Deserialize<'de> for CommandInteraction {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> StdResult<Self, D::Error> {
         let mut shared = SharedInteractionDeser::<CommandData>::deserialize(deserializer)?;

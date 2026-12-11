@@ -212,7 +212,6 @@ impl ComponentInteraction {
     }
 }
 
-// Manual impl needed to insert guild_id into model data
 impl<'de> Deserialize<'de> for ComponentInteraction {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> StdResult<Self, D::Error> {
         let mut shared =
