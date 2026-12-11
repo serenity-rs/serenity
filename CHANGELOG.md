@@ -401,6 +401,8 @@ Serenity now uses Rust edition 2024, with an MSRV of Rust 1.95.
 - [#3644](https://github.com/serenity-rs/serenity/pull/3644) Add `unstable_exhaustive_types` feature to disable all uses of `#[non_exhaustive]`
 - [#3646](https://github.com/serenity-rs/serenity/pull/3646) Add support for `components` type embeds
 - [#3650](https://github.com/serenity-rs/serenity/pull/3650) Add HTTP proxy support for gateway connections
+- [#3656](https://github.com/serenity-rs/serenity/pull/3656) Add `Message::actor` field
+- [#3649](https://github.com/serenity-rs/serenity/pull/3649) Add `Guild::soundboard_sounds`, support for audio embeds
 
 ### Changes
 
@@ -489,6 +491,8 @@ Serenity now uses Rust edition 2024, with an MSRV of Rust 1.95.
 - [#3556](https://github.com/serenity-rs/serenity/pull/3556) Change `GuildCreate` event to properly handle unavailable guilds
   - Instead of `Guild`, `FullEvent::GuildCreate` now returns `GuildCreateGuild::Available(Guild)` or `GuildCreateGuild::Unavailable(UnavailableGuild)`.
   - `GuildCreateGuild` has `id()` and `unavailable()` convenience methods for accessing shared fields.
+- [#3662](https://github.com/serenity-rs/serenity/pull/3662) Change `CommandInteraction`, `ComponentInteraction`, and `ModalInteraction` types to combine `user` and `member` fields into `invoker` to prevent cloning of the user object
+  - Convenience methods named after the previous fields have been added: `~Interaction::user()` always returns the user object; `~Interaction::member()` returns the member object when available.
 
 ### Removals
 
@@ -620,6 +624,7 @@ Serenity now uses Rust edition 2024, with an MSRV of Rust 1.95.
 - [#3536](https://github.com/serenity-rs/serenity/pull/3536) Update docs for `Message::attachments` to clarify the behavior of components and embeds
 - [#3617](https://github.com/serenity-rs/serenity/pull/3617) Update docs for internal `enum_number!` macro
 - [#3624](https://github.com/serenity-rs/serenity/pull/3624) Update `Ready::guilds` documentation
+- [#3654](https://github.com/serenity-rs/serenity/pull/3654) Update repository examples
 
 ### Miscellaneous
 
@@ -652,6 +657,7 @@ Serenity now uses Rust edition 2024, with an MSRV of Rust 1.95.
 - [#3627](https://github.com/serenity-rs/serenity/pull/3627) Re-export `reqwest`
 - [#3626](https://github.com/serenity-rs/serenity/pull/3626) Hide `tungstenite` from public API
 - [#3360](https://github.com/serenity-rs/serenity/pull/3360) Specialize `BuildHasher` and use it in models
+- [#3669](https://github.com/serenity-rs/serenity/pull/3669) URL encode custom emoji names and invite codes in routes
 
 ## [0.12.5] - 2025-12-20
 
