@@ -1,6 +1,6 @@
 [package]
 name = "serenity"
-version = "0.12.5"
+version = "13.0.0"
 authors = ["Alex M. M. <acdenissk69@gmail.com>"]
 description = "A Rust library for the Discord API."
 readme = "README.md"
@@ -24,7 +24,7 @@ repository = "https://github.com/serenity-rs/serenity.git"
 keywords = ["discord", "api"]
 license = "ISC"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.99"
 
 [dependencies]
 # Required dependencies
