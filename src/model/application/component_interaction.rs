@@ -2,6 +2,7 @@ use serde::de::Error as DeError;
 use serde::ser::{Serialize, SerializeMap as _};
 use serde_json::from_value;
 
+use super::shared_interaction_deser::SharedInteractionDeser;
 #[cfg(feature = "model")]
 use crate::builder::{
     CreateInteractionResponse,
@@ -17,8 +18,7 @@ use crate::model::prelude::*;
 ///
 /// [Discord docs](https://docs.discord.com/developers/interactions/receiving-and-responding#interaction-object-interaction-structure).
 #[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(remote = "Self")]
+#[derive(Clone, Debug, Serialize)]
 #[cfg_attr(not(feature = "unstable_exhaustive_types"), non_exhaustive)]
 pub struct ComponentInteraction {
     /// Id of the interaction.
@@ -34,14 +34,9 @@ pub struct ComponentInteraction {
     pub channel: GenericInteractionChannel,
     /// The channel Id this interaction was sent from.
     pub channel_id: GenericChannelId,
-    /// The `member` data for the invoking user.
-    ///
-    /// **Note**: It is only present if the interaction is triggered in a guild.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub member: Option<Box<Member>>,
-    /// The `user` object for the invoking user.
-    #[serde(default)]
-    pub user: User,
+    /// The invoking user or member.
+    #[serde(flatten)]
+    pub invoker: InteractionInvoker,
     /// A continuation token for responding to the interaction.
     pub token: FixedString,
     /// Always `1`.
@@ -63,6 +58,22 @@ pub struct ComponentInteraction {
     pub context: Option<InteractionContext>,
     /// Attachment size limit in bytes.
     pub attachment_size_limit: u32,
+}
+
+impl ComponentInteraction {
+    /// Gets the `user` object for the invoking user.
+    #[must_use]
+    pub fn user(&self) -> &User {
+        self.invoker.user()
+    }
+
+    /// Gets the `member` data for the invoking user.
+    ///
+    /// **Note**: It is only present if the interaction is triggered in a guild.
+    #[must_use]
+    pub fn member(&self) -> Option<&Member> {
+        self.invoker.member()
+    }
 }
 
 #[cfg(feature = "model")]
@@ -201,24 +212,35 @@ impl ComponentInteraction {
     }
 }
 
-// Manual impl needed to insert guild_id into model data
 impl<'de> Deserialize<'de> for ComponentInteraction {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> StdResult<Self, D::Error> {
-        // calls #[serde(remote)]-generated inherent method
-        let mut interaction = Self::deserialize(deserializer)?;
-        if let (Some(guild_id), Some(member)) = (interaction.guild_id, &mut interaction.member) {
-            member.guild_id = guild_id;
-            // If `member` is present, `user` wasn't sent and is still filled with default data
-            interaction.user = member.user.clone();
-        }
-        Ok(interaction)
-    }
-}
+        let mut shared =
+            SharedInteractionDeser::<ComponentInteractionData>::deserialize(deserializer)?;
 
-impl Serialize for ComponentInteraction {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> StdResult<S::Ok, S::Error> {
-        // calls #[serde(remote)]-generated inherent method
-        Self::serialize(self, serializer)
+        let invoker = shared.take_invoker()?;
+        let message = shared.take_message()?;
+
+        shared.fix_up_resolved(|d| &mut d.resolved);
+
+        Ok(Self {
+            id: shared.id,
+            application_id: shared.application_id,
+            data: shared.data,
+            guild_id: shared.guild_id,
+            channel: shared.channel,
+            channel_id: shared.channel_id,
+            invoker,
+            token: shared.token,
+            version: shared.version,
+            message,
+            app_permissions: shared.app_permissions,
+            locale: shared.locale,
+            guild_locale: shared.guild_locale,
+            entitlements: shared.entitlements,
+            authorizing_integration_owners: shared.authorizing_integration_owners,
+            context: shared.context,
+            attachment_size_limit: shared.attachment_size_limit,
+        })
     }
 }
 
