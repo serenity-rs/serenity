@@ -113,6 +113,7 @@ pub mod close_codes {
     ///
     /// Cannot reconnect.
     pub const SHARDING_REQUIRED: u16 = 4011;
+    pub(crate) const INVALID_API_VERSION: u16 = 4012;
     /// Undocumented gateway intents have been provided.
     pub const INVALID_GATEWAY_INTENTS: u16 = 4013;
     /// Disallowed gateway intents have been provided.
