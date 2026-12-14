@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures::channel::mpsc::{self, UnboundedReceiver as Receiver, UnboundedSender as Sender};
 use tokio::sync::RwLock;
@@ -21,7 +22,7 @@ use crate::client::dispatch::dispatch_model;
 use crate::client::{Context, EventHandler, RawEventHandler};
 #[cfg(feature = "framework")]
 use crate::framework::Framework;
-use crate::gateway::{GatewayError, ReconnectType, Shard, ShardAction};
+use crate::gateway::{ConnectionStage, GatewayError, ReconnectType, Shard, ShardAction};
 use crate::http::Http;
 use crate::internal::prelude::*;
 use crate::internal::tokio::spawn_named;
@@ -108,16 +109,20 @@ impl ShardRunner {
                 return Ok(());
             }
 
+            let pre = self.shard.stage();
             // check heartbeat
-            if !self.shard.do_heartbeat().await {
-                warn!("[ShardRunner {:?}] Error heartbeating", self.shard.shard_info(),);
-
-                self.request_restart().await;
-                return Ok(());
+            let (event, action) = if self.shard.do_heartbeat().await {
+                self.recv_event().await?
+            } else {
+                warn!("[ShardRunner {:?}] Error heartbeating", self.shard.shard_info());
+                (None, Some(ShardAction::Reconnect(self.shard.reconnection_type())))
+            };
+            if let Some(action) = action {
+                if !self.action(action).await {
+                    return Ok(());
+                }
             }
 
-            let pre = self.shard.stage();
-            let (event, action, successful) = self.recv_event().await?;
             let post = self.shard.stage();
 
             if post != pre {
@@ -136,42 +141,6 @@ impl ShardRunner {
                 }
             }
 
-            match action {
-                Some(ShardAction::Reconnect(ReconnectType::Reidentify)) => {
-                    self.request_restart().await;
-                    return Ok(());
-                },
-                Some(other) => {
-                    if let Err(e) = self.action(&other).await {
-                        debug!(
-                            "[ShardRunner {:?}] Reconnecting due to error performing {:?}: {:?}",
-                            self.shard.shard_info(),
-                            other,
-                            e
-                        );
-                        match self.shard.reconnection_type() {
-                            ReconnectType::Reidentify => {
-                                self.request_restart().await;
-                                return Ok(());
-                            },
-                            ReconnectType::Resume => {
-                                if let Err(why) = self.shard.resume().await {
-                                    warn!(
-                                        "[ShardRunner {:?}] Resume failed, reidentifying: {:?}",
-                                        self.shard.shard_info(),
-                                        why
-                                    );
-
-                                    self.request_restart().await;
-                                    return Ok(());
-                                }
-                            },
-                        }
-                    }
-                },
-                None => {},
-            }
-
             if let Some(event) = event {
                 #[cfg(feature = "collector")]
                 self.collectors.lock().expect("poison").retain_mut(|callback| (callback.0)(&event));
@@ -186,10 +155,6 @@ impl ShardRunner {
                 );
             }
 
-            if !successful && !self.shard.stage().is_connecting() {
-                self.request_restart().await;
-                return Ok(());
-            }
             trace!("[ShardRunner {:?}] loop iteration reached the end.", self.shard.shard_info());
         }
     }
@@ -204,20 +169,65 @@ impl ShardRunner {
     /// For example, if the shard says that an Identify message needs to be sent, this will do
     /// that.
     ///
-    /// # Errors
-    ///
-    /// Returns
-    #[instrument(skip(self, action))]
-    async fn action(&mut self, action: &ShardAction) -> Result<()> {
-        match *action {
-            ShardAction::Reconnect(ReconnectType::Reidentify) => {
-                self.request_restart().await;
-                Ok(())
+    /// Returns whether the current runner can continue.
+    #[instrument(skip(self))]
+    async fn action(&mut self, action: ShardAction) -> bool {
+        match action {
+            ShardAction::Reconnect(kind) => self.reconnect(kind).await,
+            ShardAction::Heartbeat => {
+                self.shard.heartbeat().await.is_ok()
+                    || self.reconnect(self.shard.reconnection_type()).await
             },
-            ShardAction::Reconnect(ReconnectType::Resume) => self.shard.resume().await,
-            ShardAction::Heartbeat => self.shard.heartbeat().await,
-            ShardAction::Identify => self.shard.identify().await,
+            ShardAction::Identify => {
+                self.shard.identify().await.is_ok()
+                    || self.reconnect(self.shard.reconnection_type()).await
+            },
         }
+    }
+
+    #[instrument(skip(self))]
+    async fn reconnect(&mut self, kind: ReconnectType) -> bool {
+        if matches!(kind, ReconnectType::Resume) {
+            let close = CloseFrame {
+                code: 4000.into(),
+                reason: Cow::from(""),
+            };
+            let _ =
+                tokio::time::timeout(Duration::from_secs(1), self.shard.client.close(Some(close)))
+                    .await;
+
+            loop {
+                match self.shard.resume().await {
+                    Ok(()) => return true,
+                    Err(
+                        why @ Error::Tungstenite(
+                            TungsteniteError::Io(_)
+                            | TungsteniteError::ConnectionClosed
+                            | TungsteniteError::AlreadyClosed
+                            | TungsteniteError::Protocol(
+                                tungstenite::error::ProtocolError::ResetWithoutClosingHandshake
+                                | tungstenite::error::ProtocolError::HandshakeIncomplete,
+                            ),
+                        ),
+                    ) => {
+                        debug!("Resume transport error: {why:?}");
+
+                        // Don't spam reattempts on internet connection loss
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                        if !self.recv().await {
+                            return false;
+                        }
+                    },
+                    Err(why) => {
+                        warn!("Resume failed, reidentifying: {why:?}");
+                        break;
+                    },
+                }
+            }
+        }
+
+        self.request_restart().await;
+        false
     }
 
     // Checks if the ID received to shutdown is equivalent to the ID of the shard this runner is
@@ -249,7 +259,7 @@ impl ShardRunner {
         // is deemed disconnected from Discord.
         loop {
             match self.shard.client.next().await {
-                Some(Ok(tungstenite::Message::Close(_))) => break,
+                None | Some(Ok(tungstenite::Message::Close(_))) => break,
                 Some(Err(_)) => {
                     warn!(
                         "[ShardRunner {:?}] Received an error awaiting close frame",
@@ -285,9 +295,9 @@ impl ShardRunner {
     // shutdown.
     #[instrument(skip(self))]
     async fn handle_rx_value(&mut self, msg: ShardRunnerMessage) -> bool {
-        match msg {
-            ShardRunnerMessage::Restart(id) => self.checked_shutdown(id, 4000).await,
-            ShardRunnerMessage::Shutdown(id, code) => self.checked_shutdown(id, code).await,
+        let sent = match msg {
+            ShardRunnerMessage::Restart(id) => return self.checked_shutdown(id, 4000).await,
+            ShardRunnerMessage::Shutdown(id, code) => return self.checked_shutdown(id, code).await,
             ShardRunnerMessage::ChunkGuild {
                 guild_id,
                 limit,
@@ -308,7 +318,11 @@ impl ShardRunner {
                     code: code.into(),
                     reason: Cow::from(reason),
                 };
-                self.shard.client.close(Some(close)).await.is_ok()
+                let result = self.shard.client.close(Some(close)).await;
+                if matches!(code, 1000 | 1001) {
+                    return false;
+                }
+                result.is_ok()
             },
             ShardRunnerMessage::Message(msg) => self.shard.client.send(msg).await.is_ok(),
             ShardRunnerMessage::SetActivity(activity) => {
@@ -323,7 +337,8 @@ impl ShardRunner {
                 self.shard.set_status(status);
                 self.shard.update_presence().await.is_ok()
             },
-        }
+        };
+        sent || self.shard.stage() == ConnectionStage::Connecting
     }
 
     #[cfg(feature = "voice")]
@@ -385,37 +400,12 @@ impl ShardRunner {
         true
     }
 
-    /// Returns a received event, as well as whether reading the potentially present event was
-    /// successful.
+    /// Returns a received event, as well as any resulting shard action.
     #[instrument(skip(self))]
-    async fn recv_event(&mut self) -> Result<(Option<Event>, Option<ShardAction>, bool)> {
-        let gw_event = match self.shard.client.recv_json().await {
-            Ok(inner) => Ok(inner),
-            Err(Error::Tungstenite(TungsteniteError::Io(_))) => {
-                debug!("Attempting to auto-reconnect");
-
-                match self.shard.reconnection_type() {
-                    ReconnectType::Reidentify => return Ok((None, None, false)),
-                    ReconnectType::Resume => {
-                        if let Err(why) = self.shard.resume().await {
-                            warn!("Failed to resume: {:?}", why);
-
-                            // Don't spam reattempts on internet connection loss
-                            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-
-                            return Ok((None, None, false));
-                        }
-                    },
-                }
-
-                return Ok((None, None, true));
-            },
-            Err(why) => Err(why),
-        };
-
-        let event = match gw_event {
+    async fn recv_event(&mut self) -> Result<(Option<Event>, Option<ShardAction>)> {
+        let event = match self.shard.client.recv_json().await {
             Ok(Some(event)) => Ok(event),
-            Ok(None) => return Ok((None, None, true)),
+            Ok(None) => return Ok((None, None)),
             Err(why) => Err(why),
         };
 
@@ -428,6 +418,9 @@ impl ShardRunner {
                 match &why {
                     Error::Gateway(
                         error @ (GatewayError::InvalidAuthentication
+                        | GatewayError::InvalidHandshake
+                        | GatewayError::InvalidShardData
+                        | GatewayError::OverloadedShard
                         | GatewayError::InvalidGatewayIntents
                         | GatewayError::DisallowedGatewayIntents),
                     ) => {
@@ -435,7 +428,7 @@ impl ShardRunner {
 
                         return Err(why);
                     },
-                    _ => return Ok((None, None, true)),
+                    _ => return Ok((None, None)),
                 }
             },
         };
@@ -456,7 +449,7 @@ impl ShardRunner {
             _ => None,
         };
 
-        Ok((event, action, true))
+        Ok((event, action))
     }
 
     #[instrument(skip(self))]

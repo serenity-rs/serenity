@@ -67,6 +67,7 @@ pub struct Shard {
     last_heartbeat_acknowledged: bool,
     seq: u64,
     session_id: Option<String>,
+    resume_gateway_url: Option<String>,
     info: ShardInfo,
     stage: ConnectionStage,
     /// Instant of when the shard was started.
@@ -151,6 +152,7 @@ impl Shard {
             started: Instant::now(),
             token: token.to_string(),
             session_id,
+            resume_gateway_url: None,
             info,
             ws_url,
             intents,
@@ -287,6 +289,7 @@ impl Shard {
                 debug!("[{:?}] Received Ready", self.info);
 
                 self.session_id = Some(ready.ready.session_id.clone());
+                self.resume_gateway_url = Some(ready.ready.resume_gateway_url.clone());
                 self.stage = ConnectionStage::Connected;
 
                 if let Some(callback) = self.application_id_callback.take() {
@@ -326,8 +329,7 @@ impl Shard {
             },
             Some(close_codes::NOT_AUTHENTICATED) => {
                 warn!("[{:?}] Sent no authentication.", self.info);
-
-                return Err(Error::Gateway(GatewayError::NoAuthentication));
+                self.session_id = None;
             },
             Some(close_codes::AUTHENTICATION_FAILED) => {
                 error!("[{:?}] Sent invalid authentication, please check the token.", self.info);
@@ -340,7 +342,7 @@ impl Shard {
             Some(close_codes::INVALID_SEQUENCE) => {
                 warn!("[{:?}] Sent invalid seq: {}.", self.info, self.seq);
 
-                self.seq = 0;
+                self.session_id = None;
             },
             Some(close_codes::RATE_LIMITED) => {
                 warn!("[{:?}] Gateway ratelimited.", self.info);
@@ -359,6 +361,11 @@ impl Shard {
                 info!("[{:?}] Invalid session.", self.info);
 
                 self.session_id = None;
+            },
+            Some(close_codes::INVALID_API_VERSION) => {
+                error!("[{:?}] Sent an invalid gateway API version.", self.info);
+
+                return Err(Error::Gateway(GatewayError::InvalidHandshake));
             },
             Some(close_codes::INVALID_GATEWAY_INTENTS) => {
                 error!("[{:?}] Invalid gateway intents have been provided.", self.info);
@@ -381,14 +388,7 @@ impl Shard {
             _ => {},
         }
 
-        let resume = num
-            .map_or(true, |x| x != close_codes::AUTHENTICATION_FAILED && self.session_id.is_some());
-
-        Ok(Some(if resume {
-            ShardAction::Reconnect(ReconnectType::Resume)
-        } else {
-            ShardAction::Reconnect(ReconnectType::Reidentify)
-        }))
+        Ok(Some(ShardAction::Reconnect(self.reconnection_type())))
     }
 
     /// Handles an event from the gateway over the receiver, requiring the receiver to be passed if
@@ -407,7 +407,7 @@ impl Shard {
     /// Returns a [`GatewayError::InvalidShardData`] if invalid shard data was sent in the
     /// IDENTIFY.
     ///
-    /// Returns a [`GatewayError::NoAuthentication`] if no authentication was sent in the IDENTIFY.
+    /// Returns a [`GatewayError::InvalidHandshake`] if the gateway rejects the API version.
     ///
     /// Returns a [`GatewayError::OverloadedShard`] if the shard would have too many guilds
     /// assigned to it.
@@ -431,11 +431,10 @@ impl Shard {
             &Ok(GatewayEvent::Hello(interval)) => {
                 debug!("[{:?}] Received a Hello; interval: {}", self.info, interval);
 
+                self.heartbeat_interval = Some(StdDuration::from_millis(interval));
                 if self.stage == ConnectionStage::Resuming {
                     return Ok(None);
                 }
-
-                self.heartbeat_interval = Some(std::time::Duration::from_millis(interval));
 
                 Ok(Some(if self.stage == ConnectionStage::Handshake {
                     ShardAction::Identify
@@ -448,13 +447,15 @@ impl Shard {
             &Ok(GatewayEvent::InvalidateSession(resumable)) => {
                 info!("[{:?}] Received session invalidation", self.info);
 
-                Ok(Some(if resumable {
-                    ShardAction::Reconnect(ReconnectType::Resume)
-                } else {
-                    ShardAction::Reconnect(ReconnectType::Reidentify)
-                }))
+                if !resumable {
+                    self.session_id = None;
+                }
+
+                Ok(Some(ShardAction::Reconnect(self.reconnection_type())))
             },
-            Ok(GatewayEvent::Reconnect) => Ok(Some(ShardAction::Reconnect(ReconnectType::Resume))),
+            Ok(GatewayEvent::Reconnect) => {
+                Ok(Some(ShardAction::Reconnect(self.reconnection_type())))
+            },
             Err(Error::Gateway(GatewayError::Closed(data))) => {
                 self.handle_gateway_closed(data.as_ref())
             },
@@ -719,6 +720,7 @@ impl Shard {
         self.heartbeat_interval = None;
         self.last_heartbeat_acknowledged = true;
         self.session_id = None;
+        self.resume_gateway_url = None;
         self.stage = ConnectionStage::Disconnected;
         self.seq = 0;
     }
@@ -730,15 +732,24 @@ impl Shard {
     pub async fn resume(&mut self) -> Result<()> {
         debug!("[{:?}] Attempting to resume", self.info);
 
-        self.client = self.initialize().await?;
-        self.stage = ConnectionStage::Resuming;
+        let session_id =
+            self.session_id.as_ref().ok_or(Error::Gateway(GatewayError::NoSessionId))?;
+        let url =
+            self.resume_gateway_url.as_ref().ok_or(Error::Gateway(GatewayError::BuildingUrl))?;
 
-        match &self.session_id {
-            Some(session_id) => {
-                self.client.send_resume(&self.info, session_id, self.seq, &self.token).await
-            },
-            None => Err(Error::Gateway(GatewayError::NoSessionId)),
-        }
+        self.stage = ConnectionStage::Connecting;
+        self.started = Instant::now();
+        let mut client = connect(url).await?;
+        client.send_resume(&self.info, session_id, self.seq, &self.token).await?;
+
+        self.client = client;
+        self.stage = ConnectionStage::Resuming;
+        self.last_heartbeat_sent = None;
+        self.last_heartbeat_ack = None;
+        self.last_heartbeat_acknowledged = true;
+        self.heartbeat_interval = None;
+
+        Ok(())
     }
 
     /// # Errors
