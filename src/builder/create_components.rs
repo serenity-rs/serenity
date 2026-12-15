@@ -379,6 +379,8 @@ pub struct CreateThumbnail<'a> {
     description: Option<Cow<'a, str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     spoiler: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    size: Option<ThumbnailSize>,
 }
 
 impl<'a> CreateThumbnail<'a> {
@@ -389,6 +391,7 @@ impl<'a> CreateThumbnail<'a> {
             media,
             description: None,
             spoiler: None,
+            size: None,
         }
     }
 
@@ -410,18 +413,28 @@ impl<'a> CreateThumbnail<'a> {
         self
     }
 
+    /// Sets the size of this thumbnail.
+    ///
+    /// Defaults to [`ThumbnailSize::LargeResponsive`].
+    pub fn size(mut self, size: ThumbnailSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
     pub fn into_owned(self) -> CreateThumbnail<'static> {
         let Self {
             kind,
             media,
             description,
             spoiler,
+            size,
         } = self;
         CreateThumbnail {
             kind,
             media: media.into_owned(),
             description: description.map(|d| d.into_owned().into()),
             spoiler,
+            size,
         }
     }
 }
@@ -433,6 +446,7 @@ impl From<Thumbnail> for CreateThumbnail<'_> {
             media: thumbnail.media.into(),
             description: thumbnail.description.map(Into::into),
             spoiler: thumbnail.spoiler,
+            size: thumbnail.size,
         }
     }
 }

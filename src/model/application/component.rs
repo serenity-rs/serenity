@@ -203,6 +203,26 @@ pub struct Thumbnail {
     pub description: Option<FixedString<u16>>,
     /// Whether or not this component is spoilered.
     pub spoiler: Option<bool>,
+    /// The size of the thumbnail.
+    pub size: Option<ThumbnailSize>,
+}
+
+enum_number! {
+    /// The size of a thumbnail.
+    ///
+    /// [Discord docs](https://docs.discord.com/developers/components/reference#thumbnail-thumbnail-sizes)
+    #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Deserialize, Serialize)]
+    #[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
+    #[cfg_attr(not(feature = "unstable_exhaustive_types"), non_exhaustive)]
+    #[<default> = 0]
+    pub enum ThumbnailSize {
+        LargeResponsive = 0,
+        Large = 1,
+        MediumResponsive = 2,
+        Medium = 3,
+        Small = 4,
+        _ => Unknown(u8),
+    }
 }
 
 /// A url or attachment.
