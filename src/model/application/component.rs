@@ -32,6 +32,7 @@ enum_number! {
         RadioGroup = 21,
         CheckboxGroup = 22,
         Checkbox = 23,
+        Collapsible = 24,
         ColourPicker = 28,
         _ => Unknown(u8),
     }
@@ -57,6 +58,7 @@ pub enum Component {
     File(FileComponent),
     Separator(Separator),
     Container(Container),
+    Collapsible(Collapsible),
     Label(Label),
     Unknown(u8),
 }
@@ -89,6 +91,9 @@ impl<'de> Deserialize<'de> for Component {
             ComponentType::Separator => Deserialize::deserialize(value).map(Component::Separator),
             ComponentType::File => Deserialize::deserialize(value).map(Component::File),
             ComponentType::Container => Deserialize::deserialize(value).map(Component::Container),
+            ComponentType::Collapsible => {
+                Deserialize::deserialize(value).map(Component::Collapsible)
+            },
             ComponentType::Label => Deserialize::deserialize(value).map(Component::Label),
             ComponentType(i) => Ok(Component::Unknown(i)),
         }
@@ -423,6 +428,7 @@ pub enum ContainerComponent {
     MediaGallery(MediaGallery),
     File(FileComponent),
     Separator(Separator),
+    Collapsible(Collapsible),
 }
 
 impl<'de> Deserialize<'de> for ContainerComponent {
@@ -454,12 +460,108 @@ impl<'de> Deserialize<'de> for ContainerComponent {
             ComponentType::MediaGallery => {
                 Deserialize::deserialize(value).map(ContainerComponent::MediaGallery)
             },
+            ComponentType::File => Deserialize::deserialize(value).map(ContainerComponent::File),
             ComponentType::Separator => {
                 Deserialize::deserialize(value).map(ContainerComponent::Separator)
             },
-            ComponentType::File => Deserialize::deserialize(value).map(ContainerComponent::File),
+            ComponentType::Collapsible => {
+                Deserialize::deserialize(value).map(ContainerComponent::Collapsible)
+            },
             ComponentType(i) => {
                 return Err(DeError::custom(format_args!("Unknown container component type {i}")));
+            },
+        }
+        .map_err(DeError::custom)
+    }
+}
+
+/// A top-level layout component that groups components into one or more collapsible items.
+///
+/// [Discord docs](https://docs.discord.com/developers/components/reference#collapsible)
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
+#[cfg_attr(not(feature = "unstable_exhaustive_types"), non_exhaustive)]
+pub struct Collapsible {
+    /// Always [`ComponentType::Collapsible`]
+    #[serde(rename = "type")]
+    pub kind: ComponentType,
+    /// The collapsible items within this collapsible. At least one is required, with a maximum
+    /// limit of ten.
+    pub items: FixedArray<CollapsibleItem>,
+}
+
+/// A collapsible item encapsulated within a collapsible.
+///
+/// [Discord docs](https://docs.discord.com/developers/components/reference#collapsible-collapsible-item-structure)
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
+#[cfg_attr(not(feature = "unstable_exhaustive_types"), non_exhaustive)]
+pub struct CollapsibleItem {
+    /// The text displayed for the item.
+    pub label: FixedString<u8>,
+    /// The text displayed below the label.
+    pub description: Option<FixedString<u8>>,
+    /// Whether the item is expanded when the message is first displayed.
+    pub expanded: Option<bool>,
+    /// The components shown when the item is expanded. At least one is required.
+    pub components: FixedArray<CollapsibleItemComponent>,
+}
+
+/// A child component encapsulated within a collapsible item.
+///
+/// [Discord docs](https://docs.discord.com/developers/components/reference#collapsible-collapsible-item-child-components)
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
+#[serde(untagged)]
+#[cfg_attr(not(feature = "unstable_exhaustive_types"), non_exhaustive)]
+pub enum CollapsibleItemComponent {
+    ActionRow(ActionRow),
+    Section(Section),
+    TextDisplay(TextDisplay),
+    MediaGallery(MediaGallery),
+    File(FileComponent),
+    Separator(Separator),
+}
+
+impl<'de> Deserialize<'de> for CollapsibleItemComponent {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        use serde_json::value::RawValue;
+
+        #[derive(Deserialize)]
+        struct CollapsibleItemComponentRaw {
+            #[serde(rename = "type")]
+            kind: ComponentType,
+        }
+
+        let value = <&RawValue>::deserialize(deserializer)?;
+        let raw = CollapsibleItemComponentRaw::deserialize(value).map_err(DeError::custom)?;
+
+        match raw.kind {
+            ComponentType::ActionRow => {
+                Deserialize::deserialize(value).map(CollapsibleItemComponent::ActionRow)
+            },
+            ComponentType::Section => {
+                Deserialize::deserialize(value).map(CollapsibleItemComponent::Section)
+            },
+            ComponentType::TextDisplay => {
+                Deserialize::deserialize(value).map(CollapsibleItemComponent::TextDisplay)
+            },
+            ComponentType::MediaGallery => {
+                Deserialize::deserialize(value).map(CollapsibleItemComponent::MediaGallery)
+            },
+            ComponentType::File => {
+                Deserialize::deserialize(value).map(CollapsibleItemComponent::File)
+            },
+            ComponentType::Separator => {
+                Deserialize::deserialize(value).map(CollapsibleItemComponent::Separator)
+            },
+            ComponentType(i) => {
+                return Err(DeError::custom(format_args!(
+                    "Unknown collapsible item component type {i}"
+                )));
             },
         }
         .map_err(DeError::custom)
