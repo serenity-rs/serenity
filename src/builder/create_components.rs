@@ -4,47 +4,84 @@ use serde::Serialize;
 
 use crate::model::prelude::*;
 
-/// A builder for creating a components action row in a message.
-///
-/// [Discord docs](https://docs.discord.com/developers/components/reference#action-row).
-#[derive(Clone, Debug)]
+/// A builder for creating an action row.
+#[derive(Clone, Debug, Serialize)]
 #[must_use]
-pub enum CreateActionRow<'a> {
-    Buttons(Cow<'a, [CreateButton<'a>]>),
-    SelectMenu(CreateSelectMenu<'a>),
+pub struct CreateActionRow<'a> {
+    #[serde(rename = "type")]
+    kind: ComponentType,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub(super) components: Cow<'a, [CreateActionRowComponent<'a>]>,
 }
 
 impl<'a> CreateActionRow<'a> {
+    /// Creates a new action row with the specified buttons.
     pub fn buttons(buttons: impl Into<Cow<'a, [CreateButton<'a>]>>) -> Self {
-        Self::Buttons(buttons.into())
+        Self {
+            kind: ComponentType::ActionRow,
+            components: buttons
+                .into()
+                .into_owned()
+                .into_iter()
+                .map(|b| CreateActionRowComponent::ButtonVariant(b.into()))
+                .collect(),
+        }
     }
 
+    /// Creates a new action row with the specified buttons and/or overflow menus.
+    ///
+    /// **Note**: You may specify a combined total of no more than **5** buttons and/or overflow
+    /// menus, or this will error on send.
+    pub fn button_variants(button_variants: impl Into<Cow<'a, [CreateButtonVariant<'a>]>>) -> Self {
+        Self {
+            kind: ComponentType::ActionRow,
+            components: button_variants
+                .into()
+                .into_owned()
+                .into_iter()
+                .map(CreateActionRowComponent::ButtonVariant)
+                .collect(),
+        }
+    }
+
+    /// Adds an additional button or overflow menu to this action row.
+    ///
+    /// If the action row contains a select menu, no changes will be made.
+    ///
+    /// **Note**: This will add additional components to an existing action row. Use
+    /// [`Self::buttons()`] or [`Self::button_variants()`] to create a new action row.
+    pub fn add_button_variant(mut self, button_variant: CreateButtonVariant<'a>) -> Self {
+        if self.components.iter().any(|c| matches!(c, CreateActionRowComponent::SelectMenu(_))) {
+            return self;
+        }
+
+        self.components.to_mut().push(CreateActionRowComponent::ButtonVariant(button_variant));
+        self
+    }
+
+    /// Creates a new action row with the specified select menu.
     pub fn select_menu(select_menu: impl Into<CreateSelectMenu<'a>>) -> Self {
-        Self::SelectMenu(select_menu.into())
+        Self {
+            kind: ComponentType::ActionRow,
+            components: Cow::Owned(vec![CreateActionRowComponent::SelectMenu(select_menu.into())]),
+        }
     }
+
     pub fn into_owned(self) -> CreateActionRow<'static> {
-        match self {
-            Self::Buttons(btns) => CreateActionRow::Buttons(Cow::Owned(
-                btns.into_owned().into_iter().map(CreateButton::into_owned).collect(),
-            )),
-            Self::SelectMenu(csm) => CreateActionRow::SelectMenu(csm.into_owned()),
+        let Self {
+            kind,
+            components,
+        } = self;
+        CreateActionRow {
+            kind,
+            components: Cow::Owned(
+                components
+                    .into_owned()
+                    .into_iter()
+                    .map(CreateActionRowComponent::into_owned)
+                    .collect(),
+            ),
         }
-    }
-}
-
-impl serde::Serialize for CreateActionRow<'_> {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeMap as _;
-
-        let mut map = serializer.serialize_map(Some(2))?;
-        map.serialize_entry("type", &1_u8)?;
-
-        match self {
-            CreateActionRow::Buttons(buttons) => map.serialize_entry("components", &buttons)?,
-            CreateActionRow::SelectMenu(select) => map.serialize_entry("components", &[select])?,
-        }
-
-        map.end()
     }
 }
 
@@ -57,16 +94,90 @@ impl TryFrom<ActionRow> for CreateActionRow<'_> {
     /// Returns [`ComponentConversionError::LossyComponent`] if the [`ActionRow`] contains a
     /// non-string [`SelectMenu`], as lossless conversion is not possible.
     fn try_from(action_row: ActionRow) -> StdResult<Self, Self::Error> {
-        let mut buttons: Vec<CreateButton> = Vec::with_capacity(5);
+        let mut button_variants: Vec<CreateButtonVariant> = Vec::with_capacity(5);
         for component in action_row.components {
             match component {
-                ActionRowComponent::Button(button) => buttons.push(button.into()),
+                ActionRowComponent::Button(button) => {
+                    button_variants.push(CreateButtonVariant::Button(button.into()));
+                },
                 ActionRowComponent::SelectMenu(select_menu) => {
-                    return Ok(Self::SelectMenu(select_menu.try_into()?));
+                    return Ok(Self::select_menu(CreateSelectMenu::try_from(select_menu)?));
+                },
+                ActionRowComponent::OverflowMenu(overflow_menu) => {
+                    button_variants.push(CreateButtonVariant::OverflowMenu(overflow_menu.into()));
                 },
             }
         }
-        Ok(Self::Buttons(buttons.into()))
+        Ok(Self::button_variants(button_variants))
+    }
+}
+
+/// A builder for creating an action row child component.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+#[serde(untagged)]
+pub enum CreateActionRowComponent<'a> {
+    ButtonVariant(CreateButtonVariant<'a>),
+    SelectMenu(CreateSelectMenu<'a>),
+}
+
+impl CreateActionRowComponent<'_> {
+    pub fn into_owned(self) -> CreateActionRowComponent<'static> {
+        match self {
+            Self::ButtonVariant(e) => CreateActionRowComponent::ButtonVariant(e.into_owned()),
+            Self::SelectMenu(e) => CreateActionRowComponent::SelectMenu(e.into_owned()),
+        }
+    }
+}
+
+impl TryFrom<ActionRowComponent> for CreateActionRowComponent<'_> {
+    type Error = ComponentConversionError;
+
+    /// Attempts to convert to this type from an [`ActionRowComponent`].
+    ///
+    /// # Errors
+    /// Returns [`ComponentConversionError::LossyComponent`] if the [`ActionRowComponent`] is a
+    /// non-string [`SelectMenu`], as lossless conversion is not possible.
+    fn try_from(action_row: ActionRowComponent) -> StdResult<Self, Self::Error> {
+        Ok(match action_row {
+            ActionRowComponent::Button(button) => {
+                Self::ButtonVariant(CreateButtonVariant::Button(button.into()))
+            },
+            ActionRowComponent::SelectMenu(select) => Self::SelectMenu(select.try_into()?),
+            ActionRowComponent::OverflowMenu(overflow) => {
+                Self::ButtonVariant(CreateButtonVariant::OverflowMenu(overflow.into()))
+            },
+        })
+    }
+}
+
+/// An enum of all valid button variants for an action row.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+#[serde(untagged)]
+pub enum CreateButtonVariant<'a> {
+    Button(CreateButton<'a>),
+    OverflowMenu(CreateOverflowMenu<'a>),
+}
+
+impl CreateButtonVariant<'_> {
+    pub fn into_owned(self) -> CreateButtonVariant<'static> {
+        match self {
+            Self::Button(e) => CreateButtonVariant::Button(e.into_owned()),
+            Self::OverflowMenu(e) => CreateButtonVariant::OverflowMenu(e.into_owned()),
+        }
+    }
+}
+
+impl<'a> From<CreateButton<'a>> for CreateButtonVariant<'a> {
+    fn from(button: CreateButton<'a>) -> Self {
+        Self::Button(button)
+    }
+}
+
+impl<'a> From<CreateOverflowMenu<'a>> for CreateButtonVariant<'a> {
+    fn from(overflow: CreateOverflowMenu<'a>) -> Self {
+        Self::OverflowMenu(overflow)
     }
 }
 
@@ -357,6 +468,7 @@ impl From<TextDisplay> for CreateTextDisplay<'_> {
 pub enum CreateSectionAccessory<'a> {
     Thumbnail(CreateThumbnail<'a>),
     Button(CreateButton<'a>),
+    OverflowMenu(CreateOverflowMenu<'a>),
 }
 
 impl CreateSectionAccessory<'_> {
@@ -364,6 +476,7 @@ impl CreateSectionAccessory<'_> {
         match self {
             Self::Thumbnail(e) => CreateSectionAccessory::Thumbnail(e.into_owned()),
             Self::Button(e) => CreateSectionAccessory::Button(e.into_owned()),
+            Self::OverflowMenu(e) => CreateSectionAccessory::OverflowMenu(e.into_owned()),
         }
     }
 }
@@ -373,6 +486,9 @@ impl From<SectionAccessory> for CreateSectionAccessory<'_> {
         match section_accessory {
             SectionAccessory::Button(button) => Self::Button(button.into()),
             SectionAccessory::Thumbnail(thumbnail) => Self::Thumbnail(thumbnail.into()),
+            SectionAccessory::OverflowMenu(overflow_menu) => {
+                Self::OverflowMenu(overflow_menu.into())
+            },
         }
     }
 }
@@ -2375,6 +2491,300 @@ impl From<SelectMenuOption> for CreateSelectMenuOption<'_> {
             description: select_menu_option.description.map(Into::into),
             emoji: select_menu_option.emoji,
             default: Some(select_menu_option.default),
+        }
+    }
+}
+
+/// A builder for creating an overflow menu.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+pub struct CreateOverflowMenu<'a> {
+    #[serde(rename = "type")]
+    kind: ComponentType,
+    groups: Cow<'a, [CreateOverflowMenuGroup<'a>]>,
+}
+
+impl<'a> CreateOverflowMenu<'a> {
+    /// Create a new overflow menu, with an array of groups inside.
+    ///
+    /// **Note**: At least one group is required, with a maximum of eight.
+    pub fn new(groups: impl Into<Cow<'a, [CreateOverflowMenuGroup<'a>]>>) -> Self {
+        CreateOverflowMenu {
+            kind: ComponentType::OverflowMenu,
+            groups: groups.into(),
+        }
+    }
+
+    /// Sets the groups of this overflow menu. Replaces the current value as set in [`Self::new`].
+    ///
+    /// **Note**: This will replace all existing groups. Use [`Self::add_group()`] to add
+    /// additional groups.
+    pub fn groups(mut self, groups: impl Into<Cow<'a, [CreateOverflowMenuGroup<'a>]>>) -> Self {
+        self.groups = groups.into();
+        self
+    }
+
+    /// Adds an additional group to this overflow menu.
+    ///
+    /// **Note**: This will add additional groups. Use [`Self::groups()`] to replace them.
+    pub fn add_group(mut self, group: CreateOverflowMenuGroup<'a>) -> Self {
+        self.groups.to_mut().push(group);
+        self
+    }
+
+    pub fn into_owned(self) -> CreateOverflowMenu<'static> {
+        let Self {
+            kind,
+            groups,
+        } = self;
+        CreateOverflowMenu {
+            kind,
+            groups: Cow::Owned(
+                groups.into_owned().into_iter().map(CreateOverflowMenuGroup::into_owned).collect(),
+            ),
+        }
+    }
+}
+
+impl From<OverflowMenu> for CreateOverflowMenu<'_> {
+    fn from(menu: OverflowMenu) -> Self {
+        let mut groups = Vec::with_capacity(menu.groups.len() as usize);
+        for group in menu.groups {
+            groups.push(group.into());
+        }
+
+        Self {
+            kind: ComponentType::OverflowMenu,
+            groups: groups.into(),
+        }
+    }
+}
+
+/// A builder for creating an overflow menu group.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+pub struct CreateOverflowMenuGroup<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<Cow<'a, str>>,
+    components: Cow<'a, [CreateMenuActionItem<'a>]>,
+}
+
+impl<'a> CreateOverflowMenuGroup<'a> {
+    /// Create a new overflow menu group, with an array of menu action items inside.
+    ///
+    /// **Note**: Maximum of eight items across all groups.
+    pub fn new(items: impl Into<Cow<'a, [CreateMenuActionItem<'a>]>>) -> Self {
+        CreateOverflowMenuGroup {
+            label: None,
+            components: items.into(),
+        }
+    }
+
+    /// Sets the label of this group, to be displayed above the group.
+    ///
+    /// **Note**: Maximum of 80 characters.
+    pub fn label(mut self, label: impl Into<Cow<'a, str>>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// Sets the items of this group. Replaces the current value as set in [`Self::new`].
+    ///
+    /// **Note**: This will replace all existing items. Use [`Self::add_item()`] to add
+    /// additional items.
+    pub fn items(mut self, items: impl Into<Cow<'a, [CreateMenuActionItem<'a>]>>) -> Self {
+        self.components = items.into();
+        self
+    }
+
+    /// Adds an additional item to this group.
+    ///
+    /// **Note**: This will add additional items. Use [`Self::items()`] to replace them.
+    pub fn add_item(mut self, item: CreateMenuActionItem<'a>) -> Self {
+        self.components.to_mut().push(item);
+        self
+    }
+
+    pub fn into_owned(self) -> CreateOverflowMenuGroup<'static> {
+        let Self {
+            label,
+            components,
+        } = self;
+        CreateOverflowMenuGroup {
+            label: label.map(|l| l.into_owned().into()),
+            components: Cow::Owned(
+                components.into_owned().into_iter().map(CreateMenuActionItem::into_owned).collect(),
+            ),
+        }
+    }
+}
+
+impl From<OverflowMenuGroup> for CreateOverflowMenuGroup<'_> {
+    fn from(group: OverflowMenuGroup) -> Self {
+        let mut components = Vec::with_capacity(group.components.len() as usize);
+        for component in group.components {
+            components.push(component.into());
+        }
+
+        Self {
+            label: group.label.map(Into::into),
+            components: components.into(),
+        }
+    }
+}
+
+/// A builder for creating an individual menu action item.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+pub struct CreateMenuActionItem<'a> {
+    #[serde(rename = "type")]
+    kind: ComponentType,
+    style: MenuActionItemStyle,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    url: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    custom_id: Option<Cow<'a, str>>,
+    label: Cow<'a, str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    description: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    emoji: Option<ReactionType>,
+    #[serde(default)]
+    disabled: bool,
+}
+
+impl<'a> CreateMenuActionItem<'a> {
+    /// Creates a normal menu action item with the given custom id.
+    ///
+    /// Clicking this item will trigger an interaction event.
+    pub fn new(label: impl Into<Cow<'a, str>>, custom_id: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            kind: ComponentType::MenuActionItem,
+            style: MenuActionItemStyle::default(),
+            url: None,
+            custom_id: Some(custom_id.into()),
+            label: label.into(),
+            description: None,
+            emoji: None,
+            disabled: false,
+        }
+    }
+
+    /// Creates a link menu action item that links to the given URL.
+    ///
+    /// Clicking this item _will not_ trigger an interaction event.
+    pub fn new_link(label: impl Into<Cow<'a, str>>, url: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            kind: ComponentType::MenuActionItem,
+            style: MenuActionItemStyle::Unknown(3),
+            url: Some(url.into()),
+            custom_id: None,
+            label: label.into(),
+            description: None,
+            emoji: None,
+            disabled: false,
+        }
+    }
+
+    /// Sets the custom id of the item, a developer-defined identifier. Replaces the current
+    /// value as set in [`Self::new`].
+    ///
+    /// Has no effect on link items.
+    pub fn custom_id(mut self, id: impl Into<Cow<'a, str>>) -> Self {
+        if self.url.is_none() {
+            self.custom_id = Some(id.into());
+        }
+
+        self
+    }
+
+    /// Sets the style of this item.
+    ///
+    /// Has no effect on link items.
+    pub fn style(mut self, new_style: MenuActionItemStyle) -> Self {
+        if self.url.is_none() {
+            self.style = new_style;
+        }
+
+        self
+    }
+
+    /// Sets the label of the item. Replaces the current value as set in [`Self::new`].
+    ///
+    /// **Note**: Maximum of 80 characters.
+    pub fn label(mut self, label: impl Into<Cow<'a, str>>) -> Self {
+        self.label = label.into();
+
+        self
+    }
+
+    /// Sets the description of the item.
+    ///
+    /// **Note**: Maximum of 100 characters.
+    pub fn description(mut self, description: impl Into<Cow<'a, str>>) -> Self {
+        self.description = Some(description.into());
+
+        self
+    }
+
+    /// Sets the emoji of the item.
+    pub fn emoji(mut self, emoji: impl Into<ReactionType>) -> Self {
+        self.emoji = Some(emoji.into());
+
+        self
+    }
+
+    /// Sets the disabled state for the item.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    pub fn into_owned(self) -> CreateMenuActionItem<'static> {
+        let Self {
+            kind,
+            style,
+            url,
+            custom_id,
+            label,
+            description,
+            emoji,
+            disabled,
+        } = self;
+        CreateMenuActionItem {
+            kind,
+            style,
+            url: url.map(|u| u.into_owned().into()),
+            custom_id: custom_id.map(|c| c.into_owned().into()),
+            label: label.into_owned().into(),
+            description: description.map(|d| d.into_owned().into()),
+            emoji,
+            disabled,
+        }
+    }
+}
+
+impl From<MenuActionItem> for CreateMenuActionItem<'_> {
+    fn from(item: MenuActionItem) -> Self {
+        let (style, url, custom_id) = match item.data {
+            MenuActionItemKind::Link {
+                url,
+            } => (MenuActionItemStyle::Unknown(3), Some(url.into()), None),
+            MenuActionItemKind::NonLink {
+                custom_id,
+                style,
+            } => (style, None, Some(custom_id.into())),
+        };
+
+        Self {
+            kind: ComponentType::MenuActionItem,
+            style,
+            url,
+            custom_id,
+            label: item.label.into(),
+            description: item.description.map(Into::into),
+            emoji: item.emoji,
+            disabled: item.disabled,
         }
     }
 }

@@ -33,6 +33,8 @@ enum_number! {
         CheckboxGroup = 22,
         Checkbox = 23,
         Collapsible = 24,
+        OverflowMenu = 25,
+        MenuActionItem = 26,
         ColourPicker = 28,
         _ => Unknown(u8),
     }
@@ -161,6 +163,7 @@ impl<'de> Deserialize<'de> for SectionComponent {
 pub enum SectionAccessory {
     Button(Button),
     Thumbnail(Thumbnail),
+    OverflowMenu(OverflowMenu),
 }
 
 impl<'de> Deserialize<'de> for SectionAccessory {
@@ -180,6 +183,9 @@ impl<'de> Deserialize<'de> for SectionAccessory {
             },
             ComponentType::Thumbnail => {
                 Deserialize::deserialize(raw_data).map(SectionAccessory::Thumbnail)
+            },
+            ComponentType::OverflowMenu => {
+                Deserialize::deserialize(raw_data).map(SectionAccessory::OverflowMenu)
             },
             ComponentType(i) => {
                 return Err(DeError::custom(format_args!(
@@ -744,6 +750,7 @@ pub struct ActionRow {
 pub enum ActionRowComponent {
     Button(Button),
     SelectMenu(SelectMenu),
+    OverflowMenu(OverflowMenu),
 }
 
 impl<'de> Deserialize<'de> for ActionRowComponent {
@@ -768,6 +775,9 @@ impl<'de> Deserialize<'de> for ActionRowComponent {
             | ComponentType::ChannelSelect => {
                 Deserialize::deserialize(raw_data).map(ActionRowComponent::SelectMenu)
             },
+            ComponentType::OverflowMenu => {
+                Deserialize::deserialize(raw_data).map(ActionRowComponent::OverflowMenu)
+            },
             ComponentType::ActionRow => {
                 return Err(DeError::custom("Invalid component type ActionRow"));
             },
@@ -788,6 +798,12 @@ impl From<Button> for ActionRowComponent {
 impl From<SelectMenu> for ActionRowComponent {
     fn from(component: SelectMenu) -> Self {
         ActionRowComponent::SelectMenu(component)
+    }
+}
+
+impl From<OverflowMenu> for ActionRowComponent {
+    fn from(component: OverflowMenu) -> Self {
+        ActionRowComponent::OverflowMenu(component)
     }
 }
 
@@ -1055,6 +1071,122 @@ pub struct SelectMenuOption {
     /// Render this option as the default selection.
     #[serde(default)]
     pub default: bool,
+}
+
+/// A layout component that displays as a button and, when clicked, opens a menu of menu action
+/// items, organized into groups.
+///
+/// [Discord docs](https://docs.discord.com/developers/components/reference#overflow-menu)
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
+#[cfg_attr(not(feature = "unstable_exhaustive_types"), non_exhaustive)]
+pub struct OverflowMenu {
+    /// Always [`ComponentType::OverflowMenu`]
+    #[serde(rename = "type")]
+    pub kind: ComponentType,
+    /// The groups contained within this overflow menu.
+    pub groups: FixedArray<OverflowMenuGroup>,
+}
+
+/// A group of menu action items, with an optional label.
+///
+/// [Discord docs](https://docs.discord.com/developers/components/reference#overflow-menu-overflow-menu-group-structure)
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
+#[cfg_attr(not(feature = "unstable_exhaustive_types"), non_exhaustive)]
+pub struct OverflowMenuGroup {
+    /// The header text displayed above this group.
+    pub label: Option<FixedString<u8>>,
+    /// The menu action items contained within this group.
+    pub components: FixedArray<MenuActionItem>,
+}
+
+/// An interactive component that represents a single action in an overflow menu.
+///
+/// [Discord docs](https://docs.discord.com/developers/components/reference#menu-action-item).
+#[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(not(feature = "unstable_exhaustive_types"), non_exhaustive)]
+pub struct MenuActionItem {
+    /// Always [`ComponentType::MenuActionItem`]
+    #[serde(rename = "type")]
+    pub kind: ComponentType,
+    /// The item kind and style.
+    #[serde(flatten)]
+    pub data: MenuActionItemKind,
+    /// The text that appears on the item.
+    pub label: FixedString<u8>,
+    /// Text that appears below the label.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<FixedString<u8>>,
+    /// The emoji of this item, if there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub emoji: Option<ReactionType>,
+    /// Whether the item is disabled.
+    #[serde(default)]
+    pub disabled: bool,
+}
+
+/// A kind of menu action item and its kind-specific data.
+#[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum MenuActionItemKind {
+    Link { url: FixedString },
+    NonLink { custom_id: FixedString, style: MenuActionItemStyle },
+}
+
+impl Serialize for MenuActionItemKind {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        #[derive(Serialize)]
+        struct Helper<'a> {
+            style: u8,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            url: Option<&'a str>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            custom_id: Option<&'a str>,
+        }
+
+        let helper = match self {
+            MenuActionItemKind::Link {
+                url,
+            } => Helper {
+                style: 3,
+                url: Some(url),
+                custom_id: None,
+            },
+            MenuActionItemKind::NonLink {
+                custom_id,
+                style,
+            } => Helper {
+                style: style.0,
+                url: None,
+                custom_id: Some(custom_id),
+            },
+        };
+        helper.serialize(serializer)
+    }
+}
+
+enum_number! {
+    /// The style of a menu action item.
+    ///
+    /// [Discord docs](https://docs.discord.com/developers/components/reference#menu-action-item-menu-action-item-styles)
+    #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Deserialize, Serialize)]
+    #[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
+    #[cfg_attr(not(feature = "unstable_exhaustive_types"), non_exhaustive)]
+    #[<default> = 1]
+    pub enum MenuActionItemStyle {
+        /// A standard action.
+        Default = 1,
+        /// An action with irreversible consequences.
+        Danger = 2,
+        // No Link, because we represent Link using an enum variant.
+        _ => Unknown(u8),
+    }
 }
 
 /// An input text component for modal interactions
