@@ -1021,6 +1021,19 @@ impl<'a> CreateLabel<'a> {
         }
     }
 
+    /// Create a colour picker with a specific label.
+    pub fn colour_picker(
+        label: impl Into<Cow<'a, str>>,
+        colour_picker: CreateColourPicker<'a>,
+    ) -> Self {
+        Self {
+            kind: ComponentType::Label,
+            label: label.into(),
+            description: None,
+            component: CreateLabelComponent::ColourPicker(colour_picker),
+        }
+    }
+
     /// Sets the description of this component, which will display below the label text.
     /// May display above or below the component depending on the platform.
     pub fn description(mut self, description: impl Into<Cow<'a, str>>) -> Self {
@@ -1055,6 +1068,7 @@ enum CreateLabelComponent<'a> {
     RadioGroup(CreateRadioGroup<'a>),
     CheckboxGroup(CreateCheckboxGroup<'a>),
     Checkbox(CreateCheckbox<'a>),
+    ColourPicker(CreateColourPicker<'a>),
 }
 
 impl CreateLabelComponent<'_> {
@@ -1066,6 +1080,7 @@ impl CreateLabelComponent<'_> {
             Self::RadioGroup(e) => CreateLabelComponent::RadioGroup(e.into_owned()),
             Self::CheckboxGroup(e) => CreateLabelComponent::CheckboxGroup(e.into_owned()),
             Self::Checkbox(e) => CreateLabelComponent::Checkbox(e.into_owned()),
+            Self::ColourPicker(e) => CreateLabelComponent::ColourPicker(e.into_owned()),
         }
     }
 }
@@ -1474,6 +1489,58 @@ impl<'a> CreateCheckbox<'a> {
         CreateCheckbox {
             kind,
             custom_id: custom_id.into_owned().into(),
+            default,
+        }
+    }
+}
+
+/// A builder for creating a colour picker.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+pub struct CreateColourPicker<'a> {
+    #[serde(rename = "type")]
+    kind: ComponentType,
+    custom_id: Cow<'a, str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    required: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    default: Option<Colour>,
+}
+
+impl<'a> CreateColourPicker<'a> {
+    /// Creates a builder with the given custom id.
+    pub fn new(custom_id: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            kind: ComponentType::ColourPicker,
+            custom_id: custom_id.into(),
+            required: None,
+            default: None,
+        }
+    }
+
+    /// Sets whether a colour is required to submit the modal.
+    pub fn required(mut self, required: bool) -> Self {
+        self.required = Some(required);
+        self
+    }
+
+    /// Sets the colour that is pre-selected when the modal opens.
+    pub fn default(mut self, default: Colour) -> Self {
+        self.default = Some(default);
+        self
+    }
+
+    pub fn into_owned(self) -> CreateColourPicker<'static> {
+        let Self {
+            kind,
+            custom_id,
+            required,
+            default,
+        } = self;
+        CreateColourPicker {
+            kind,
+            custom_id: custom_id.into_owned().into(),
+            required,
             default,
         }
     }

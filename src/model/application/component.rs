@@ -32,6 +32,7 @@ enum_number! {
         RadioGroup = 21,
         CheckboxGroup = 22,
         Checkbox = 23,
+        ColourPicker = 28,
         _ => Unknown(u8),
     }
 }
@@ -493,6 +494,7 @@ pub enum LabelComponent {
     RadioGroup(RadioGroup),
     CheckboxGroup(CheckboxGroup),
     Checkbox(Checkbox),
+    ColourPicker(ColourPicker),
 }
 
 impl<'de> Deserialize<'de> for LabelComponent {
@@ -528,6 +530,9 @@ impl<'de> Deserialize<'de> for LabelComponent {
             },
             ComponentType::Checkbox => {
                 Deserialize::deserialize(raw_data).map(LabelComponent::Checkbox)
+            },
+            ComponentType::ColourPicker => {
+                Deserialize::deserialize(raw_data).map(LabelComponent::ColourPicker)
             },
             ComponentType(i) => {
                 return Err(DeError::custom(format_args!("Unknown label component type {i}")));
@@ -593,6 +598,23 @@ pub struct Checkbox {
     pub custom_id: FixedString,
     /// The state of the checkbox (`true` if checked, `false` if unchecked).
     pub value: bool,
+}
+
+/// An interactive component that allows users to choose a colour in modals.
+///
+/// [Discord docs](https://docs.discord.com/developers/components/reference#color-picker)
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
+#[cfg_attr(not(feature = "unstable_exhaustive_types"), non_exhaustive)]
+pub struct ColourPicker {
+    /// Always [`ComponentType::ColourPicker`]
+    #[serde(rename = "type")]
+    pub kind: ComponentType,
+    /// Developer-defined identifier for the input; max 100 characters.
+    pub custom_id: FixedString,
+    /// The selected [`Colour`], or `None` if `required` is `false` and no colour is
+    /// selected.
+    pub value: Option<Colour>,
 }
 
 /// An action row.
