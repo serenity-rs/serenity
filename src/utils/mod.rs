@@ -148,7 +148,7 @@ pub fn parse_user_mention(mention: &str) -> Option<UserId> {
     }
 }
 
-#[deprecated = "use `utils::parse_user_mention` instead"]
+#[deprecated(note = "use `utils::parse_user_mention` instead", since = "0.11.7")]
 pub fn parse_username(mention: impl AsRef<str>) -> Option<UserId> {
     parse_user_mention(mention.as_ref())
 }
@@ -191,7 +191,7 @@ pub fn parse_role_mention(mention: &str) -> Option<RoleId> {
     }
 }
 
-#[deprecated = "use `utils::parse_role_mention` instead"]
+#[deprecated(note = "use `utils::parse_role_mention` instead", since = "0.11.7")]
 pub fn parse_role(mention: impl AsRef<str>) -> Option<RoleId> {
     parse_role_mention(mention.as_ref())
 }
@@ -235,7 +235,7 @@ pub fn parse_channel_mention(mention: &str) -> Option<ChannelId> {
     }
 }
 
-#[deprecated = "use `utils::parse_channel_mention` instead"]
+#[deprecated(note = "use `utils::parse_channel_mention` instead", since = "0.11.7")]
 pub fn parse_channel(mention: impl AsRef<str>) -> Option<ChannelId> {
     parse_channel_mention(mention.as_ref())
 }

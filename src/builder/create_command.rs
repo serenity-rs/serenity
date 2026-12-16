@@ -2,7 +2,6 @@
 use super::Builder;
 #[cfg(feature = "http")]
 use crate::http::CacheHttp;
-use crate::internal::prelude::*;
 use crate::model::prelude::*;
 
 /// A builder for creating a new [`CommandOption`].
@@ -382,7 +381,10 @@ impl CreateCommand {
     }
 
     /// Specifies if the command is available in DMs.
-    #[cfg_attr(feature = "unstable_discord_api", deprecated = "Use contexts instead")]
+    #[cfg_attr(
+        feature = "unstable_discord_api",
+        deprecated(note = "Use contexts instead", since = "0.12.2")
+    )]
     pub fn dm_permission(mut self, enabled: bool) -> Self {
         self.dm_permission = Some(enabled);
         self

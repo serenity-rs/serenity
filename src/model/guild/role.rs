@@ -202,7 +202,10 @@ impl PartialOrd for Role {
 impl RoleId {
     /// Tries to find the [`Role`] by its Id in the cache.
     #[cfg(feature = "cache")]
-    #[deprecated = "Use Guild::roles. This performs a loop over the entire cache!"]
+    #[deprecated(
+        note = "Use Guild::roles. This performs a loop over the entire cache!",
+        since = "0.12.1"
+    )]
     pub fn to_role_cached(self, cache: impl AsRef<Cache>) -> Option<Role> {
         for guild_entry in cache.as_ref().guilds.iter() {
             let guild = guild_entry.value();

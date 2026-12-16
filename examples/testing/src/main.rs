@@ -1,3 +1,5 @@
+#![allow(clippy::result_large_err)]
+
 use serenity::builder::*;
 use serenity::model::prelude::*;
 use serenity::prelude::*;

@@ -676,7 +676,7 @@ impl GuildChannel {
     /// Determines if the channel is NSFW.
     #[inline]
     #[must_use]
-    #[deprecated = "Use the GuildChannel::nsfw field"]
+    #[deprecated(note = "Use the GuildChannel::nsfw field", since = "0.12.2")]
     pub fn is_nsfw(&self) -> bool {
         self.nsfw
     }
@@ -761,7 +761,7 @@ impl GuildChannel {
     /// [Attach Files]: Permissions::ATTACH_FILES
     /// [Send Messages]: Permissions::SEND_MESSAGES
     #[cfg(feature = "cache")]
-    #[deprecated = "Use `Guild::user_permissions_in`"]
+    #[deprecated(note = "Use `Guild::user_permissions_in`", since = "0.12.3")]
     #[inline]
     pub fn permissions_for_user(
         &self,
@@ -787,7 +787,10 @@ impl GuildChannel {
     /// [`Cache`].
     #[cfg(feature = "cache")]
     #[inline]
-    #[deprecated = "this function ignores other roles the user may have as well as user-specific permissions; use Guild::user_permissions_in instead"]
+    #[deprecated(
+        note = "this function ignores other roles the user may have as well as user-specific permissions; use Guild::user_permissions_in instead",
+        since = "0.11.6"
+    )]
     #[allow(deprecated)]
     pub fn permissions_for_role(
         &self,

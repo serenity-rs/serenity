@@ -246,7 +246,10 @@ impl Member {
     /// Returns the DiscordTag of a Member, taking possible nickname into account.
     #[inline]
     #[must_use]
-    #[deprecated = "Use User::tag to get the correct Discord username format or Self::display_name for the name that users will see."]
+    #[deprecated(
+        note = "Use User::tag to get the correct Discord username format or Self::display_name for the name that users will see.",
+        since = "0.12.5"
+    )]
     pub fn distinct(&self) -> String {
         if let Some(discriminator) = self.user.discriminator {
             format!("{}#{:04}", self.display_name(), discriminator.get())
@@ -301,7 +304,7 @@ impl Member {
     /// The "highest role in hierarchy" is defined as the role with the highest position. If two or
     /// more roles have the same highest position, then the role with the lowest ID is the highest.
     #[cfg(feature = "cache")]
-    #[deprecated = "Use Guild::member_highest_role"]
+    #[deprecated(note = "Use Guild::member_highest_role", since = "0.12.2")]
     pub fn highest_role_info(&self, cache: impl AsRef<Cache>) -> Option<(RoleId, u16)> {
         cache
             .as_ref()
@@ -447,7 +450,10 @@ impl Member {
     /// And/or returns [`ModelError::ItemMissing`] if the "default channel" of the guild is not
     /// found.
     #[cfg(feature = "cache")]
-    #[deprecated = "Use Guild::user_permissions_in, as this doesn't consider permission overwrites"]
+    #[deprecated(
+        note = "Use Guild::user_permissions_in, as this doesn't consider permission overwrites",
+        since = "0.12.4"
+    )]
     pub fn permissions(&self, cache: impl AsRef<Cache>) -> Result<Permissions> {
         let guild = cache.as_ref().guild(self.guild_id).ok_or(ModelError::GuildNotFound)?;
 

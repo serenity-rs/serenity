@@ -54,7 +54,8 @@ impl EventHandler for Bot {
             msg.channel_id.say(&ctx, response).await.unwrap();
         } else if msg.content.trim() == "~todo list" {
             // "SELECT" will return the task of all rows where user_Id column = user_id in todo.
-            let todos = sqlx::query!("SELECT task FROM todo WHERE user_id = ? ORDER BY rowid", user_id)
+            let todos =
+                sqlx::query!("SELECT task FROM todo WHERE user_id = ? ORDER BY rowid", user_id)
                     .fetch_all(&self.database) // < All matched data will be sent to todos
                     .await
                     .unwrap();

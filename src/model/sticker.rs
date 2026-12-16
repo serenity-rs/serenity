@@ -34,7 +34,7 @@ impl StickerId {
     ///
     /// [Create Guild Expressions]: Permissions::CREATE_GUILD_EXPRESSIONS
     /// [Manage Guild Expressions]: Permissions::MANAGE_GUILD_EXPRESSIONS
-    #[deprecated = "use `GuildId::delete_sticker` instead"]
+    #[deprecated(note = "use `GuildId::delete_sticker` instead", since = "0.12.0")]
     pub async fn delete(self, http: impl AsRef<Http>, guild_id: impl Into<GuildId>) -> Result<()> {
         guild_id.into().delete_sticker(http, self).await
     }
@@ -61,7 +61,7 @@ impl StickerId {
     ///
     /// [Create Guild Expressions]: Permissions::CREATE_GUILD_EXPRESSIONS
     /// [Manage Guild Expressions]: Permissions::MANAGE_GUILD_EXPRESSIONS
-    #[deprecated = "use `GuildId::edit_sticker` instead"]
+    #[deprecated(note = "use `GuildId::edit_sticker` instead", since = "0.12.0")]
     pub async fn edit(
         self,
         cache_http: impl CacheHttp,

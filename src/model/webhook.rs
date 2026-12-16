@@ -173,7 +173,7 @@ impl WebhookChannel {
     /// Attempts to find a [`GuildChannel`] by its Id in the cache.
     #[cfg(feature = "cache")]
     #[inline]
-    #[deprecated = "Use Cache::guild and Guild::channels"]
+    #[deprecated(note = "Use Cache::guild and Guild::channels", since = "0.12.2")]
     pub fn to_channel_cached(self, cache: &Cache) -> Option<GuildChannelRef<'_>> {
         #[allow(deprecated)]
         cache.channel(self.id)

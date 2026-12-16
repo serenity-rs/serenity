@@ -1,3 +1,5 @@
+// Standard framework is deprecated.
+#![allow(deprecated)]
 #![feature(test)]
 
 #[cfg(test)]

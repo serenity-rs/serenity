@@ -426,7 +426,7 @@ impl Guild {
     }
 
     #[cfg(feature = "cache")]
-    #[deprecated = "Iterate through Guild::channels and use Iterator::find"]
+    #[deprecated(note = "Iterate through Guild::channels and use Iterator::find", since = "0.12.2")]
     pub fn channel_id_from_name(
         &self,
         #[allow(unused_variables)] cache: impl AsRef<Cache>,
@@ -666,7 +666,10 @@ impl Guild {
     /// Returns [`Error::Http`] if the current user cannot create a Guild.
     ///
     /// [`Shard`]: crate::gateway::Shard
-    #[deprecated = "This endpoint has been deprecated by Discord and will stop functioning after July 15, 2025. For more information, see: https://docs.discord.com/developers/change-log#deprecating-guild-creation-by-apps"]
+    #[deprecated(
+        note = "This endpoint has been deprecated by Discord and will stop functioning after July 15, 2025. For more information, see: https://docs.discord.com/developers/change-log#deprecating-guild-creation-by-apps",
+        since = "0.12.5"
+    )]
     pub async fn create(
         http: impl AsRef<Http>,
         name: &str,
@@ -1569,7 +1572,7 @@ impl Guild {
     /// A guild is considered large if it has more than 250 members.
     #[inline]
     #[must_use]
-    #[deprecated = "Use Guild::large"]
+    #[deprecated(note = "Use Guild::large", since = "0.12.2")]
     pub fn is_large(&self) -> bool {
         self.member_count > u64::from(LARGE_THRESHOLD)
     }
@@ -2096,7 +2099,10 @@ impl Guild {
     ///
     /// Will return an [`Error::Model`] if the [`Role`] or [`Channel`] is not from this [`Guild`].
     #[inline]
-    #[deprecated = "this function ignores other roles the user may have as well as user-specific permissions; use user_permissions_in instead"]
+    #[deprecated(
+        note = "this function ignores other roles the user may have as well as user-specific permissions; use user_permissions_in instead",
+        since = "0.11.6"
+    )]
     pub fn role_permissions_in(&self, channel: &GuildChannel, role: &Role) -> Result<Permissions> {
         Self::role_permissions_in_(channel, role, self.id)
     }

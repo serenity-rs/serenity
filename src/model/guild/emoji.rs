@@ -85,7 +85,10 @@ impl Emoji {
     ///
     /// [Create Guild Expressions]: crate::model::Permissions::CREATE_GUILD_EXPRESSIONS
     /// [Manage Guild Expressions]: crate::model::Permissions::MANAGE_GUILD_EXPRESSIONS
-    #[deprecated = "Use Guild(Id)::delete_emoji, this performs a loop over all guilds!"]
+    #[deprecated(
+        note = "Use Guild(Id)::delete_emoji, this performs a loop over all guilds!",
+        since = "0.12.1"
+    )]
     #[cfg(feature = "cache")]
     #[allow(deprecated)]
     #[inline]
@@ -108,7 +111,10 @@ impl Emoji {
     ///
     /// [Create Guild Expressions]: crate::model::Permissions::CREATE_GUILD_EXPRESSIONS
     /// [Manage Guild Expressions]: crate::model::Permissions::MANAGE_GUILD_EXPRESSIONS
-    #[deprecated = "Use Guild(Id)::edit_emoji, this performs a loop over all guilds!"]
+    #[deprecated(
+        note = "Use Guild(Id)::edit_emoji, this performs a loop over all guilds!",
+        since = "0.12.1"
+    )]
     #[cfg(feature = "cache")]
     #[allow(deprecated)]
     pub async fn edit(&mut self, cache_http: impl CacheHttp, name: &str) -> Result<()> {
@@ -136,7 +142,10 @@ impl Emoji {
     /// }
     /// # }
     /// ```
-    #[deprecated = "This performs a loop over all guilds and should not be used."]
+    #[deprecated(
+        note = "This performs a loop over all guilds and should not be used.",
+        since = "0.12.1"
+    )]
     #[cfg(feature = "cache")]
     #[allow(deprecated)]
     #[must_use]
@@ -152,7 +161,10 @@ impl Emoji {
         None
     }
 
-    #[deprecated = "This performs a loop over all guilds and should not be used."]
+    #[deprecated(
+        note = "This performs a loop over all guilds and should not be used.",
+        since = "0.12.1"
+    )]
     #[cfg(feature = "cache")]
     #[allow(deprecated)]
     #[inline]

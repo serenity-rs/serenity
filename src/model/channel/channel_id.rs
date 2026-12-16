@@ -376,7 +376,7 @@ impl ChannelId {
     /// Attempts to find a [`GuildChannel`] by its Id in the cache.
     #[cfg(feature = "cache")]
     #[inline]
-    #[deprecated = "Use Cache::guild and Guild::channels instead"]
+    #[deprecated(note = "Use Cache::guild and Guild::channels instead", since = "0.12.2")]
     pub fn to_channel_cached(self, cache: &Cache) -> Option<GuildChannelRef<'_>> {
         #[allow(deprecated)]
         cache.channel(self)

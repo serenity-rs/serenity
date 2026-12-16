@@ -17,7 +17,7 @@ use super::{HttpError, LightMethod};
 use crate::constants;
 use crate::internal::prelude::*;
 
-#[deprecated = "use Request directly now"]
+#[deprecated(note = "use Request directly now", since = "0.11.6")]
 pub type RequestBuilder<'a> = Request<'a>;
 
 #[derive(Clone, Debug)]
