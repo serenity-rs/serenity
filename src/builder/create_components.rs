@@ -4,47 +4,84 @@ use serde::Serialize;
 
 use crate::model::prelude::*;
 
-/// A builder for creating a components action row in a message.
-///
-/// [Discord docs](https://docs.discord.com/developers/components/reference#action-row).
-#[derive(Clone, Debug)]
+/// A builder for creating an action row.
+#[derive(Clone, Debug, Serialize)]
 #[must_use]
-pub enum CreateActionRow<'a> {
-    Buttons(Cow<'a, [CreateButton<'a>]>),
-    SelectMenu(CreateSelectMenu<'a>),
+pub struct CreateActionRow<'a> {
+    #[serde(rename = "type")]
+    kind: ComponentType,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub(super) components: Cow<'a, [CreateActionRowComponent<'a>]>,
 }
 
 impl<'a> CreateActionRow<'a> {
+    /// Creates a new action row with the specified buttons.
     pub fn buttons(buttons: impl Into<Cow<'a, [CreateButton<'a>]>>) -> Self {
-        Self::Buttons(buttons.into())
+        Self {
+            kind: ComponentType::ActionRow,
+            components: buttons
+                .into()
+                .into_owned()
+                .into_iter()
+                .map(|b| CreateActionRowComponent::ButtonVariant(b.into()))
+                .collect(),
+        }
     }
 
+    /// Creates a new action row with the specified buttons and/or overflow menus.
+    ///
+    /// **Note**: You may specify a combined total of no more than **5** buttons and/or overflow
+    /// menus, or this will error on send.
+    pub fn button_variants(button_variants: impl Into<Cow<'a, [CreateButtonVariant<'a>]>>) -> Self {
+        Self {
+            kind: ComponentType::ActionRow,
+            components: button_variants
+                .into()
+                .into_owned()
+                .into_iter()
+                .map(CreateActionRowComponent::ButtonVariant)
+                .collect(),
+        }
+    }
+
+    /// Adds an additional button or overflow menu to this action row.
+    ///
+    /// If the action row contains a select menu, no changes will be made.
+    ///
+    /// **Note**: This will add additional components to an existing action row. Use
+    /// [`Self::buttons()`] or [`Self::button_variants()`] to create a new action row.
+    pub fn add_button_variant(mut self, button_variant: CreateButtonVariant<'a>) -> Self {
+        if self.components.iter().any(|c| matches!(c, CreateActionRowComponent::SelectMenu(_))) {
+            return self;
+        }
+
+        self.components.to_mut().push(CreateActionRowComponent::ButtonVariant(button_variant));
+        self
+    }
+
+    /// Creates a new action row with the specified select menu.
     pub fn select_menu(select_menu: impl Into<CreateSelectMenu<'a>>) -> Self {
-        Self::SelectMenu(select_menu.into())
+        Self {
+            kind: ComponentType::ActionRow,
+            components: Cow::Owned(vec![CreateActionRowComponent::SelectMenu(select_menu.into())]),
+        }
     }
+
     pub fn into_owned(self) -> CreateActionRow<'static> {
-        match self {
-            Self::Buttons(btns) => CreateActionRow::Buttons(Cow::Owned(
-                btns.into_owned().into_iter().map(CreateButton::into_owned).collect(),
-            )),
-            Self::SelectMenu(csm) => CreateActionRow::SelectMenu(csm.into_owned()),
+        let Self {
+            kind,
+            components,
+        } = self;
+        CreateActionRow {
+            kind,
+            components: Cow::Owned(
+                components
+                    .into_owned()
+                    .into_iter()
+                    .map(CreateActionRowComponent::into_owned)
+                    .collect(),
+            ),
         }
-    }
-}
-
-impl serde::Serialize for CreateActionRow<'_> {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeMap as _;
-
-        let mut map = serializer.serialize_map(Some(2))?;
-        map.serialize_entry("type", &1_u8)?;
-
-        match self {
-            CreateActionRow::Buttons(buttons) => map.serialize_entry("components", &buttons)?,
-            CreateActionRow::SelectMenu(select) => map.serialize_entry("components", &[select])?,
-        }
-
-        map.end()
     }
 }
 
@@ -57,16 +94,90 @@ impl TryFrom<ActionRow> for CreateActionRow<'_> {
     /// Returns [`ComponentConversionError::LossyComponent`] if the [`ActionRow`] contains a
     /// non-string [`SelectMenu`], as lossless conversion is not possible.
     fn try_from(action_row: ActionRow) -> StdResult<Self, Self::Error> {
-        let mut buttons: Vec<CreateButton> = Vec::with_capacity(5);
+        let mut button_variants: Vec<CreateButtonVariant> = Vec::with_capacity(5);
         for component in action_row.components {
             match component {
-                ActionRowComponent::Button(button) => buttons.push(button.into()),
+                ActionRowComponent::Button(button) => {
+                    button_variants.push(CreateButtonVariant::Button(button.into()));
+                },
                 ActionRowComponent::SelectMenu(select_menu) => {
-                    return Ok(Self::SelectMenu(select_menu.try_into()?));
+                    return Ok(Self::select_menu(CreateSelectMenu::try_from(select_menu)?));
+                },
+                ActionRowComponent::OverflowMenu(overflow_menu) => {
+                    button_variants.push(CreateButtonVariant::OverflowMenu(overflow_menu.into()));
                 },
             }
         }
-        Ok(Self::Buttons(buttons.into()))
+        Ok(Self::button_variants(button_variants))
+    }
+}
+
+/// A builder for creating an action row child component.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+#[serde(untagged)]
+pub enum CreateActionRowComponent<'a> {
+    ButtonVariant(CreateButtonVariant<'a>),
+    SelectMenu(CreateSelectMenu<'a>),
+}
+
+impl CreateActionRowComponent<'_> {
+    pub fn into_owned(self) -> CreateActionRowComponent<'static> {
+        match self {
+            Self::ButtonVariant(e) => CreateActionRowComponent::ButtonVariant(e.into_owned()),
+            Self::SelectMenu(e) => CreateActionRowComponent::SelectMenu(e.into_owned()),
+        }
+    }
+}
+
+impl TryFrom<ActionRowComponent> for CreateActionRowComponent<'_> {
+    type Error = ComponentConversionError;
+
+    /// Attempts to convert to this type from an [`ActionRowComponent`].
+    ///
+    /// # Errors
+    /// Returns [`ComponentConversionError::LossyComponent`] if the [`ActionRowComponent`] is a
+    /// non-string [`SelectMenu`], as lossless conversion is not possible.
+    fn try_from(action_row: ActionRowComponent) -> StdResult<Self, Self::Error> {
+        Ok(match action_row {
+            ActionRowComponent::Button(button) => {
+                Self::ButtonVariant(CreateButtonVariant::Button(button.into()))
+            },
+            ActionRowComponent::SelectMenu(select) => Self::SelectMenu(select.try_into()?),
+            ActionRowComponent::OverflowMenu(overflow) => {
+                Self::ButtonVariant(CreateButtonVariant::OverflowMenu(overflow.into()))
+            },
+        })
+    }
+}
+
+/// An enum of all valid button variants for an action row.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+#[serde(untagged)]
+pub enum CreateButtonVariant<'a> {
+    Button(CreateButton<'a>),
+    OverflowMenu(CreateOverflowMenu<'a>),
+}
+
+impl CreateButtonVariant<'_> {
+    pub fn into_owned(self) -> CreateButtonVariant<'static> {
+        match self {
+            Self::Button(e) => CreateButtonVariant::Button(e.into_owned()),
+            Self::OverflowMenu(e) => CreateButtonVariant::OverflowMenu(e.into_owned()),
+        }
+    }
+}
+
+impl<'a> From<CreateButton<'a>> for CreateButtonVariant<'a> {
+    fn from(button: CreateButton<'a>) -> Self {
+        Self::Button(button)
+    }
+}
+
+impl<'a> From<CreateOverflowMenu<'a>> for CreateButtonVariant<'a> {
+    fn from(overflow: CreateOverflowMenu<'a>) -> Self {
+        Self::OverflowMenu(overflow)
     }
 }
 
@@ -119,6 +230,11 @@ pub enum CreateComponent<'a> {
     ///
     /// A container is a flexible component that can hold multiple nested components.
     Container(CreateContainer<'a>),
+    /// Represents a collapsible component (V2).
+    ///
+    /// A collapsible is a top-level layout component that groups components into one or more
+    /// collapsible items.
+    Collapsible(CreateCollapsible<'a>),
     /// Represents a label component (V2).
     ///
     /// A label is used to hold other components in a modal.
@@ -135,6 +251,7 @@ impl CreateComponent<'_> {
             Self::File(e) => CreateComponent::File(e.into_owned()),
             Self::Separator(e) => CreateComponent::Separator(e),
             Self::Container(e) => CreateComponent::Container(e.into_owned()),
+            Self::Collapsible(e) => CreateComponent::Collapsible(e.into_owned()),
             Self::Label(e) => CreateComponent::Label(e.into_owned()),
         }
     }
@@ -171,6 +288,9 @@ impl TryFrom<Component> for CreateComponent<'_> {
             Component::Separator(separator) => Ok(CreateComponent::Separator(separator.into())),
             Component::Container(container) => {
                 Ok(CreateComponent::Container(container.try_into()?))
+            },
+            Component::Collapsible(collapsible) => {
+                Ok(CreateComponent::Collapsible(collapsible.try_into()?))
             },
             Component::Label(_) => Err(ComponentConversionError::LossyComponent),
             Component::Unknown(_) => Err(ComponentConversionError::UnknownType),
@@ -348,6 +468,7 @@ impl From<TextDisplay> for CreateTextDisplay<'_> {
 pub enum CreateSectionAccessory<'a> {
     Thumbnail(CreateThumbnail<'a>),
     Button(CreateButton<'a>),
+    OverflowMenu(CreateOverflowMenu<'a>),
 }
 
 impl CreateSectionAccessory<'_> {
@@ -355,6 +476,7 @@ impl CreateSectionAccessory<'_> {
         match self {
             Self::Thumbnail(e) => CreateSectionAccessory::Thumbnail(e.into_owned()),
             Self::Button(e) => CreateSectionAccessory::Button(e.into_owned()),
+            Self::OverflowMenu(e) => CreateSectionAccessory::OverflowMenu(e.into_owned()),
         }
     }
 }
@@ -364,6 +486,9 @@ impl From<SectionAccessory> for CreateSectionAccessory<'_> {
         match section_accessory {
             SectionAccessory::Button(button) => Self::Button(button.into()),
             SectionAccessory::Thumbnail(thumbnail) => Self::Thumbnail(thumbnail.into()),
+            SectionAccessory::OverflowMenu(overflow_menu) => {
+                Self::OverflowMenu(overflow_menu.into())
+            },
         }
     }
 }
@@ -379,6 +504,8 @@ pub struct CreateThumbnail<'a> {
     description: Option<Cow<'a, str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     spoiler: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    size: Option<ThumbnailSize>,
 }
 
 impl<'a> CreateThumbnail<'a> {
@@ -389,6 +516,7 @@ impl<'a> CreateThumbnail<'a> {
             media,
             description: None,
             spoiler: None,
+            size: None,
         }
     }
 
@@ -410,18 +538,28 @@ impl<'a> CreateThumbnail<'a> {
         self
     }
 
+    /// Sets the size of this thumbnail.
+    ///
+    /// Defaults to [`ThumbnailSize::LargeResponsive`].
+    pub fn size(mut self, size: ThumbnailSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
     pub fn into_owned(self) -> CreateThumbnail<'static> {
         let Self {
             kind,
             media,
             description,
             spoiler,
+            size,
         } = self;
         CreateThumbnail {
             kind,
             media: media.into_owned(),
             description: description.map(|d| d.into_owned().into()),
             spoiler,
+            size,
         }
     }
 }
@@ -433,6 +571,7 @@ impl From<Thumbnail> for CreateThumbnail<'_> {
             media: thumbnail.media.into(),
             description: thumbnail.description.map(Into::into),
             spoiler: thumbnail.spoiler,
+            size: thumbnail.size,
         }
     }
 }
@@ -884,6 +1023,7 @@ pub enum CreateContainerComponent<'a> {
     MediaGallery(CreateMediaGallery<'a>),
     File(CreateFile<'a>),
     Separator(CreateSeparator),
+    Collapsible(CreateCollapsible<'a>),
 }
 
 impl CreateContainerComponent<'_> {
@@ -895,6 +1035,7 @@ impl CreateContainerComponent<'_> {
             Self::MediaGallery(e) => CreateContainerComponent::MediaGallery(e.into_owned()),
             Self::File(e) => CreateContainerComponent::File(e.into_owned()),
             Self::Separator(e) => CreateContainerComponent::Separator(e),
+            Self::Collapsible(e) => CreateContainerComponent::Collapsible(e.into_owned()),
         }
     }
 }
@@ -925,6 +1066,269 @@ impl TryFrom<ContainerComponent> for CreateContainerComponent<'_> {
             },
             ContainerComponent::File(file_component) => Ok(Self::File(file_component.try_into()?)),
             ContainerComponent::Separator(separator) => Ok(Self::Separator(separator.into())),
+            ContainerComponent::Collapsible(collapsible) => {
+                Ok(Self::Collapsible(collapsible.try_into()?))
+            },
+        }
+    }
+}
+
+/// A builder for creating a collapsible.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+pub struct CreateCollapsible<'a> {
+    #[serde(rename = "type")]
+    kind: ComponentType,
+    items: Cow<'a, [CreateCollapsibleItem<'a>]>,
+}
+
+impl<'a> CreateCollapsible<'a> {
+    /// Create a new collapsible, with an array of collapsible items inside.
+    ///
+    /// **Note**: At least one item is required, with a maximum of ten.
+    pub fn new(items: impl Into<Cow<'a, [CreateCollapsibleItem<'a>]>>) -> Self {
+        CreateCollapsible {
+            kind: ComponentType::Collapsible,
+            items: items.into(),
+        }
+    }
+
+    /// Sets the items of this collapsible, replacing the current value as set in [`Self::new`].
+    ///
+    /// **Note**: This will replace all existing items. Use [`Self::add_item()`] to add additional
+    /// items.
+    pub fn items(mut self, items: impl Into<Cow<'a, [CreateCollapsibleItem<'a>]>>) -> Self {
+        self.items = items.into();
+        self
+    }
+
+    /// Adds an additional item to this collapsible.
+    ///
+    /// **Note**: This will add additional items. Use [`Self::items()`] to replace them.
+    pub fn add_item(mut self, item: CreateCollapsibleItem<'a>) -> Self {
+        self.items.to_mut().push(item);
+        self
+    }
+
+    pub fn into_owned(self) -> CreateCollapsible<'static> {
+        let Self {
+            kind,
+            items,
+        } = self;
+        CreateCollapsible {
+            kind,
+            items: Cow::Owned(
+                items.into_owned().into_iter().map(CreateCollapsibleItem::into_owned).collect(),
+            ),
+        }
+    }
+}
+
+impl TryFrom<Collapsible> for CreateCollapsible<'_> {
+    type Error = ComponentConversionError;
+
+    /// Attempts to convert to this type from a [`Collapsible`].
+    ///
+    /// # Errors
+    /// Returns [`ComponentConversionError::LossyComponent`] if the [`Collapsible`] contains
+    /// an [`ActionRow`] with a non-string [`SelectMenu`], as lossless conversion is not possible.
+    ///
+    /// May also return [`ComponentConversionError::InvalidFilename`] if the [`Collapsible`]
+    /// contains a [`FileComponent`] that fails to convert. See the `TryFrom` impl of
+    /// [`CreateFile`] for details.
+    fn try_from(collapsible: Collapsible) -> StdResult<Self, Self::Error> {
+        let items = {
+            let mut items = Vec::with_capacity(collapsible.items.len() as usize);
+            for item in collapsible.items {
+                items.push(item.try_into()?);
+            }
+            items
+        };
+
+        Ok(Self {
+            kind: ComponentType::Collapsible,
+            items: items.into(),
+        })
+    }
+}
+
+/// A builder for creating an individual collapsible item.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+pub struct CreateCollapsibleItem<'a> {
+    label: Cow<'a, str>,
+    description: Option<Cow<'a, str>>,
+    expanded: Option<bool>,
+    components: Cow<'a, [CreateCollapsibleItemComponent<'a>]>,
+}
+
+impl<'a> CreateCollapsibleItem<'a> {
+    /// Create a collapsible item with the specified label and components.
+    ///
+    /// **Note**: At least one component required. Maximum label length is 100 characters; long
+    /// labels are truncated to one line.
+    pub fn new(
+        label: impl Into<Cow<'a, str>>,
+        components: impl Into<Cow<'a, [CreateCollapsibleItemComponent<'a>]>>,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            description: None,
+            expanded: None,
+            components: components.into(),
+        }
+    }
+
+    /// Sets the label of this item, replacing the current value as set in [`Self::new`].
+    ///
+    /// **Note**: Max 100 characters. Long labels are truncated to one line.
+    pub fn label(mut self, label: impl Into<Cow<'a, str>>) -> Self {
+        self.label = label.into();
+        self
+    }
+
+    /// Sets the description of this item, which will display below the label text.
+    ///
+    /// **Note**: Max 100 characters. Long descriptions are truncated to two lines.
+    pub fn description(mut self, description: impl Into<Cow<'a, str>>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// Sets whether the item is expanded when the message is first displayed.
+    ///
+    /// Defaults to `false`.
+    pub fn expanded(mut self, expanded: bool) -> Self {
+        self.expanded = Some(expanded);
+        self
+    }
+
+    /// Sets the components of this item. Replaces the current value as set in [`Self::new`].
+    ///
+    /// **Note**: This will replace all existing components. Use [`Self::add_component()`] to add
+    /// additional components.
+    pub fn components(
+        mut self,
+        components: impl Into<Cow<'a, [CreateCollapsibleItemComponent<'a>]>>,
+    ) -> Self {
+        self.components = components.into();
+        self
+    }
+
+    /// Adds an additional component to this item.
+    ///
+    /// **Note**: This will add additional components. Use [`Self::components()`] to replace them.
+    pub fn add_component(mut self, component: CreateCollapsibleItemComponent<'a>) -> Self {
+        self.components.to_mut().push(component);
+        self
+    }
+
+    pub fn into_owned(self) -> CreateCollapsibleItem<'static> {
+        let Self {
+            label,
+            description,
+            expanded,
+            components,
+        } = self;
+        CreateCollapsibleItem {
+            label: label.into_owned().into(),
+            description: description.map(|d| d.into_owned().into()),
+            expanded,
+            components: Cow::Owned(
+                components
+                    .into_owned()
+                    .into_iter()
+                    .map(CreateCollapsibleItemComponent::into_owned)
+                    .collect(),
+            ),
+        }
+    }
+}
+
+impl TryFrom<CollapsibleItem> for CreateCollapsibleItem<'_> {
+    type Error = ComponentConversionError;
+
+    /// Attempts to convert to this type from a [`CollapsibleItem`].
+    ///
+    /// # Errors
+    /// Returns [`ComponentConversionError::LossyComponent`] if the [`CollapsibleItem`] contains
+    /// an [`ActionRow`] with a non-string [`SelectMenu`], as lossless conversion is not possible.
+    ///
+    /// May also return [`ComponentConversionError::InvalidFilename`] if the [`CollapsibleItem`]
+    /// contains a [`FileComponent`] that fails to convert. See the `TryFrom` impl of
+    /// [`CreateFile`] for details.
+    fn try_from(item: CollapsibleItem) -> StdResult<Self, Self::Error> {
+        let components = {
+            let mut components = Vec::with_capacity(item.components.len() as usize);
+            for component in item.components {
+                components.push(component.try_into()?);
+            }
+            components
+        };
+
+        Ok(Self {
+            label: item.label.into(),
+            description: item.description.map(Into::into),
+            expanded: item.expanded,
+            components: components.into(),
+        })
+    }
+}
+
+/// An enum of all valid collapsible item components.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+#[serde(untagged)]
+pub enum CreateCollapsibleItemComponent<'a> {
+    ActionRow(CreateActionRow<'a>),
+    Section(CreateSection<'a>),
+    TextDisplay(CreateTextDisplay<'a>),
+    MediaGallery(CreateMediaGallery<'a>),
+    File(CreateFile<'a>),
+    Separator(CreateSeparator),
+}
+
+impl CreateCollapsibleItemComponent<'_> {
+    pub fn into_owned(self) -> CreateCollapsibleItemComponent<'static> {
+        match self {
+            Self::ActionRow(e) => CreateCollapsibleItemComponent::ActionRow(e.into_owned()),
+            Self::Section(e) => CreateCollapsibleItemComponent::Section(e.into_owned()),
+            Self::TextDisplay(e) => CreateCollapsibleItemComponent::TextDisplay(e.into_owned()),
+            Self::MediaGallery(e) => CreateCollapsibleItemComponent::MediaGallery(e.into_owned()),
+            Self::File(e) => CreateCollapsibleItemComponent::File(e.into_owned()),
+            Self::Separator(e) => CreateCollapsibleItemComponent::Separator(e),
+        }
+    }
+}
+
+impl TryFrom<CollapsibleItemComponent> for CreateCollapsibleItemComponent<'_> {
+    type Error = ComponentConversionError;
+
+    /// Attempts to convert to this type from a [`CollapsibleItemComponent`].
+    ///
+    /// # Errors
+    /// Returns [`ComponentConversionError::LossyComponent`] if the [`CollapsibleItemComponent`] is
+    /// an [`ActionRow`] with a non-string [`SelectMenu`], as lossless conversion is not possible.
+    ///
+    /// May also return [`ComponentConversionError::InvalidFilename`] if the
+    /// [`CollapsibleItemComponent`] is a [`FileComponent`] that fails to convert. See the
+    /// `TryFrom` impl of [`CreateFile`] for details.
+    fn try_from(component: CollapsibleItemComponent) -> StdResult<Self, Self::Error> {
+        match component {
+            CollapsibleItemComponent::ActionRow(action_row) => {
+                Ok(Self::ActionRow(action_row.try_into()?))
+            },
+            CollapsibleItemComponent::Section(section) => Ok(Self::Section(section.into())),
+            CollapsibleItemComponent::TextDisplay(text_display) => {
+                Ok(Self::TextDisplay(text_display.into()))
+            },
+            CollapsibleItemComponent::MediaGallery(media_gallery) => {
+                Ok(Self::MediaGallery(media_gallery.into()))
+            },
+            CollapsibleItemComponent::File(file_component) => {
+                Ok(Self::File(file_component.try_into()?))
+            },
+            CollapsibleItemComponent::Separator(separator) => Ok(Self::Separator(separator.into())),
         }
     }
 }
@@ -1007,6 +1411,19 @@ impl<'a> CreateLabel<'a> {
         }
     }
 
+    /// Create a colour picker with a specific label.
+    pub fn colour_picker(
+        label: impl Into<Cow<'a, str>>,
+        colour_picker: CreateColourPicker<'a>,
+    ) -> Self {
+        Self {
+            kind: ComponentType::Label,
+            label: label.into(),
+            description: None,
+            component: CreateLabelComponent::ColourPicker(colour_picker),
+        }
+    }
+
     /// Sets the description of this component, which will display below the label text.
     /// May display above or below the component depending on the platform.
     pub fn description(mut self, description: impl Into<Cow<'a, str>>) -> Self {
@@ -1041,6 +1458,7 @@ enum CreateLabelComponent<'a> {
     RadioGroup(CreateRadioGroup<'a>),
     CheckboxGroup(CreateCheckboxGroup<'a>),
     Checkbox(CreateCheckbox<'a>),
+    ColourPicker(CreateColourPicker<'a>),
 }
 
 impl CreateLabelComponent<'_> {
@@ -1052,6 +1470,7 @@ impl CreateLabelComponent<'_> {
             Self::RadioGroup(e) => CreateLabelComponent::RadioGroup(e.into_owned()),
             Self::CheckboxGroup(e) => CreateLabelComponent::CheckboxGroup(e.into_owned()),
             Self::Checkbox(e) => CreateLabelComponent::Checkbox(e.into_owned()),
+            Self::ColourPicker(e) => CreateLabelComponent::ColourPicker(e.into_owned()),
         }
     }
 }
@@ -1460,6 +1879,58 @@ impl<'a> CreateCheckbox<'a> {
         CreateCheckbox {
             kind,
             custom_id: custom_id.into_owned().into(),
+            default,
+        }
+    }
+}
+
+/// A builder for creating a colour picker.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+pub struct CreateColourPicker<'a> {
+    #[serde(rename = "type")]
+    kind: ComponentType,
+    custom_id: Cow<'a, str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    required: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    default: Option<Colour>,
+}
+
+impl<'a> CreateColourPicker<'a> {
+    /// Creates a builder with the given custom id.
+    pub fn new(custom_id: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            kind: ComponentType::ColourPicker,
+            custom_id: custom_id.into(),
+            required: None,
+            default: None,
+        }
+    }
+
+    /// Sets whether a colour is required to submit the modal.
+    pub fn required(mut self, required: bool) -> Self {
+        self.required = Some(required);
+        self
+    }
+
+    /// Sets the colour that is pre-selected when the modal opens.
+    pub fn default(mut self, default: Colour) -> Self {
+        self.default = Some(default);
+        self
+    }
+
+    pub fn into_owned(self) -> CreateColourPicker<'static> {
+        let Self {
+            kind,
+            custom_id,
+            required,
+            default,
+        } = self;
+        CreateColourPicker {
+            kind,
+            custom_id: custom_id.into_owned().into(),
+            required,
             default,
         }
     }
@@ -2020,6 +2491,300 @@ impl From<SelectMenuOption> for CreateSelectMenuOption<'_> {
             description: select_menu_option.description.map(Into::into),
             emoji: select_menu_option.emoji,
             default: Some(select_menu_option.default),
+        }
+    }
+}
+
+/// A builder for creating an overflow menu.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+pub struct CreateOverflowMenu<'a> {
+    #[serde(rename = "type")]
+    kind: ComponentType,
+    groups: Cow<'a, [CreateOverflowMenuGroup<'a>]>,
+}
+
+impl<'a> CreateOverflowMenu<'a> {
+    /// Create a new overflow menu, with an array of groups inside.
+    ///
+    /// **Note**: At least one group is required, with a maximum of eight.
+    pub fn new(groups: impl Into<Cow<'a, [CreateOverflowMenuGroup<'a>]>>) -> Self {
+        CreateOverflowMenu {
+            kind: ComponentType::OverflowMenu,
+            groups: groups.into(),
+        }
+    }
+
+    /// Sets the groups of this overflow menu. Replaces the current value as set in [`Self::new`].
+    ///
+    /// **Note**: This will replace all existing groups. Use [`Self::add_group()`] to add
+    /// additional groups.
+    pub fn groups(mut self, groups: impl Into<Cow<'a, [CreateOverflowMenuGroup<'a>]>>) -> Self {
+        self.groups = groups.into();
+        self
+    }
+
+    /// Adds an additional group to this overflow menu.
+    ///
+    /// **Note**: This will add additional groups. Use [`Self::groups()`] to replace them.
+    pub fn add_group(mut self, group: CreateOverflowMenuGroup<'a>) -> Self {
+        self.groups.to_mut().push(group);
+        self
+    }
+
+    pub fn into_owned(self) -> CreateOverflowMenu<'static> {
+        let Self {
+            kind,
+            groups,
+        } = self;
+        CreateOverflowMenu {
+            kind,
+            groups: Cow::Owned(
+                groups.into_owned().into_iter().map(CreateOverflowMenuGroup::into_owned).collect(),
+            ),
+        }
+    }
+}
+
+impl From<OverflowMenu> for CreateOverflowMenu<'_> {
+    fn from(menu: OverflowMenu) -> Self {
+        let mut groups = Vec::with_capacity(menu.groups.len() as usize);
+        for group in menu.groups {
+            groups.push(group.into());
+        }
+
+        Self {
+            kind: ComponentType::OverflowMenu,
+            groups: groups.into(),
+        }
+    }
+}
+
+/// A builder for creating an overflow menu group.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+pub struct CreateOverflowMenuGroup<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    label: Option<Cow<'a, str>>,
+    components: Cow<'a, [CreateMenuActionItem<'a>]>,
+}
+
+impl<'a> CreateOverflowMenuGroup<'a> {
+    /// Create a new overflow menu group, with an array of menu action items inside.
+    ///
+    /// **Note**: Maximum of eight items across all groups.
+    pub fn new(items: impl Into<Cow<'a, [CreateMenuActionItem<'a>]>>) -> Self {
+        CreateOverflowMenuGroup {
+            label: None,
+            components: items.into(),
+        }
+    }
+
+    /// Sets the label of this group, to be displayed above the group.
+    ///
+    /// **Note**: Maximum of 80 characters.
+    pub fn label(mut self, label: impl Into<Cow<'a, str>>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// Sets the items of this group. Replaces the current value as set in [`Self::new`].
+    ///
+    /// **Note**: This will replace all existing items. Use [`Self::add_item()`] to add
+    /// additional items.
+    pub fn items(mut self, items: impl Into<Cow<'a, [CreateMenuActionItem<'a>]>>) -> Self {
+        self.components = items.into();
+        self
+    }
+
+    /// Adds an additional item to this group.
+    ///
+    /// **Note**: This will add additional items. Use [`Self::items()`] to replace them.
+    pub fn add_item(mut self, item: CreateMenuActionItem<'a>) -> Self {
+        self.components.to_mut().push(item);
+        self
+    }
+
+    pub fn into_owned(self) -> CreateOverflowMenuGroup<'static> {
+        let Self {
+            label,
+            components,
+        } = self;
+        CreateOverflowMenuGroup {
+            label: label.map(|l| l.into_owned().into()),
+            components: Cow::Owned(
+                components.into_owned().into_iter().map(CreateMenuActionItem::into_owned).collect(),
+            ),
+        }
+    }
+}
+
+impl From<OverflowMenuGroup> for CreateOverflowMenuGroup<'_> {
+    fn from(group: OverflowMenuGroup) -> Self {
+        let mut components = Vec::with_capacity(group.components.len() as usize);
+        for component in group.components {
+            components.push(component.into());
+        }
+
+        Self {
+            label: group.label.map(Into::into),
+            components: components.into(),
+        }
+    }
+}
+
+/// A builder for creating an individual menu action item.
+#[derive(Clone, Debug, Serialize)]
+#[must_use]
+pub struct CreateMenuActionItem<'a> {
+    #[serde(rename = "type")]
+    kind: ComponentType,
+    style: MenuActionItemStyle,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    url: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    custom_id: Option<Cow<'a, str>>,
+    label: Cow<'a, str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    description: Option<Cow<'a, str>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    emoji: Option<ReactionType>,
+    #[serde(default)]
+    disabled: bool,
+}
+
+impl<'a> CreateMenuActionItem<'a> {
+    /// Creates a normal menu action item with the given custom id.
+    ///
+    /// Clicking this item will trigger an interaction event.
+    pub fn new(label: impl Into<Cow<'a, str>>, custom_id: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            kind: ComponentType::MenuActionItem,
+            style: MenuActionItemStyle::default(),
+            url: None,
+            custom_id: Some(custom_id.into()),
+            label: label.into(),
+            description: None,
+            emoji: None,
+            disabled: false,
+        }
+    }
+
+    /// Creates a link menu action item that links to the given URL.
+    ///
+    /// Clicking this item _will not_ trigger an interaction event.
+    pub fn new_link(label: impl Into<Cow<'a, str>>, url: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            kind: ComponentType::MenuActionItem,
+            style: MenuActionItemStyle::Unknown(3),
+            url: Some(url.into()),
+            custom_id: None,
+            label: label.into(),
+            description: None,
+            emoji: None,
+            disabled: false,
+        }
+    }
+
+    /// Sets the custom id of the item, a developer-defined identifier. Replaces the current
+    /// value as set in [`Self::new`].
+    ///
+    /// Has no effect on link items.
+    pub fn custom_id(mut self, id: impl Into<Cow<'a, str>>) -> Self {
+        if self.url.is_none() {
+            self.custom_id = Some(id.into());
+        }
+
+        self
+    }
+
+    /// Sets the style of this item.
+    ///
+    /// Has no effect on link items.
+    pub fn style(mut self, new_style: MenuActionItemStyle) -> Self {
+        if self.url.is_none() {
+            self.style = new_style;
+        }
+
+        self
+    }
+
+    /// Sets the label of the item. Replaces the current value as set in [`Self::new`].
+    ///
+    /// **Note**: Maximum of 80 characters.
+    pub fn label(mut self, label: impl Into<Cow<'a, str>>) -> Self {
+        self.label = label.into();
+
+        self
+    }
+
+    /// Sets the description of the item.
+    ///
+    /// **Note**: Maximum of 100 characters.
+    pub fn description(mut self, description: impl Into<Cow<'a, str>>) -> Self {
+        self.description = Some(description.into());
+
+        self
+    }
+
+    /// Sets the emoji of the item.
+    pub fn emoji(mut self, emoji: impl Into<ReactionType>) -> Self {
+        self.emoji = Some(emoji.into());
+
+        self
+    }
+
+    /// Sets the disabled state for the item.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    pub fn into_owned(self) -> CreateMenuActionItem<'static> {
+        let Self {
+            kind,
+            style,
+            url,
+            custom_id,
+            label,
+            description,
+            emoji,
+            disabled,
+        } = self;
+        CreateMenuActionItem {
+            kind,
+            style,
+            url: url.map(|u| u.into_owned().into()),
+            custom_id: custom_id.map(|c| c.into_owned().into()),
+            label: label.into_owned().into(),
+            description: description.map(|d| d.into_owned().into()),
+            emoji,
+            disabled,
+        }
+    }
+}
+
+impl From<MenuActionItem> for CreateMenuActionItem<'_> {
+    fn from(item: MenuActionItem) -> Self {
+        let (style, url, custom_id) = match item.data {
+            MenuActionItemKind::Link {
+                url,
+            } => (MenuActionItemStyle::Unknown(3), Some(url.into()), None),
+            MenuActionItemKind::NonLink {
+                custom_id,
+                style,
+            } => (style, None, Some(custom_id.into())),
+        };
+
+        Self {
+            kind: ComponentType::MenuActionItem,
+            style,
+            url,
+            custom_id,
+            label: item.label.into(),
+            description: item.description.map(Into::into),
+            emoji: item.emoji,
+            disabled: item.disabled,
         }
     }
 }
