@@ -2,8 +2,6 @@
 use super::Builder;
 #[cfg(feature = "http")]
 use crate::http::CacheHttp;
-#[cfg(feature = "http")]
-use crate::internal::prelude::*;
 use crate::model::prelude::*;
 
 /// A builder which edits a user's voice state, to be used in conjunction with

@@ -128,7 +128,7 @@ macro_rules! make_specific_collector {
             }
 
             /// Deprecated, use [`Self::stream()`] instead.
-            #[deprecated = "use `.stream()` instead"]
+            #[deprecated(note = "use `.stream()` instead", since = "0.11.6")]
             pub fn build(self) -> impl Stream<Item = $item_type> {
                 self.stream()
             }

@@ -13,7 +13,6 @@ use super::{
 use crate::constants;
 #[cfg(feature = "http")]
 use crate::http::CacheHttp;
-use crate::internal::prelude::*;
 use crate::model::prelude::*;
 
 /// [Discord docs](https://docs.discord.com/developers/interactions/receiving-and-responding#interaction-response-object).
@@ -64,7 +63,10 @@ pub enum CreateInteractionResponse {
     /// Responds to the interaction with an upgrade button.
     ///
     /// Corresponds to Discord's `PREMIUM_REQUIRED'.
-    #[deprecated = "use premium button components via `CreateButton::new_premium` instead"]
+    #[deprecated(
+        note = "use premium button components via `CreateButton::new_premium` instead",
+        since = "0.12.3"
+    )]
     PremiumRequired,
     /// Not valid for autocomplete and Ping interactions. Only available for applications with
     /// Activities enabled.

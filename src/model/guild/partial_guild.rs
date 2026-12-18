@@ -399,7 +399,7 @@ impl PartialGuild {
     }
 
     #[cfg(feature = "cache")]
-    #[deprecated = "Use Cache::guild and Guild::channels"]
+    #[deprecated(note = "Use Cache::guild and Guild::channels", since = "0.12.2")]
     pub fn channel_id_from_name(
         &self,
         cache: impl AsRef<Cache>,
@@ -1041,7 +1041,7 @@ impl PartialGuild {
     /// [`position`]: Role::position
     #[cfg(feature = "cache")]
     #[inline]
-    #[deprecated = "Use Cache::guild and Guild::greater_member_hierarchy"]
+    #[deprecated(note = "Use Cache::guild and Guild::greater_member_hierarchy", since = "0.12.2")]
     pub fn greater_member_hierarchy(
         &self,
         cache: impl AsRef<Cache>,
@@ -1380,7 +1380,10 @@ impl PartialGuild {
     ///
     /// Returns [`Error::Model`] if the [`Role`] or [`Channel`] is not from this [`Guild`].
     #[inline]
-    #[deprecated = "this function ignores other roles the user may have as well as user-specific permissions; use user_permissions_in instead"]
+    #[deprecated(
+        note = "this function ignores other roles the user may have as well as user-specific permissions; use user_permissions_in instead",
+        since = "0.11.6"
+    )]
     pub fn role_permissions_in(&self, channel: &GuildChannel, role: &Role) -> Result<Permissions> {
         Guild::role_permissions_in_(channel, role, self.id)
     }
@@ -1659,7 +1662,8 @@ impl PartialGuild {
 // Manual impl needed to insert guild_id into Role's
 impl<'de> Deserialize<'de> for PartialGuild {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> StdResult<Self, D::Error> {
-        let mut guild = Self::deserialize(deserializer)?; // calls #[serde(remote)]-generated inherent method
+        let mut guild = Self::deserialize(deserializer)?; // calls #[serde(remote)]-generated
+                                                          // inherent method
         guild.roles.values_mut().for_each(|r| r.guild_id = guild.id);
         Ok(guild)
     }

@@ -28,7 +28,7 @@ use crate::json::*;
 use crate::model::prelude::*;
 use crate::model::utils::is_false;
 
-#[deprecated = "use CreateAttachment instead"]
+#[deprecated(note = "use CreateAttachment instead", since = "0.11.6")]
 #[cfg(feature = "model")]
 pub type AttachmentType<'a> = crate::builder::CreateAttachment;
 
@@ -143,7 +143,10 @@ impl Channel {
     #[inline]
     #[must_use]
     #[cfg(feature = "model")]
-    #[deprecated = "Use the GuildChannel::nsfw field, as PrivateChannel is never NSFW"]
+    #[deprecated(
+        note = "Use the GuildChannel::nsfw field, as PrivateChannel is never NSFW",
+        since = "0.12.2"
+    )]
     pub fn is_nsfw(&self) -> bool {
         match self {
             #[allow(deprecated)]

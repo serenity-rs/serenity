@@ -2,8 +2,6 @@
 use super::Builder;
 #[cfg(feature = "http")]
 use crate::http::CacheHttp;
-#[cfg(feature = "http")]
-use crate::internal::prelude::*;
 #[cfg(any(feature = "http", doc))]
 use crate::model::prelude::*;
 

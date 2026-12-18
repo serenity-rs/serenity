@@ -3,6 +3,31 @@
 All notable changes to this project will be documented in this file.
 This project mostly adheres to [Semantic Versioning][semver].
 
+## [0.12.6] - 2026-12-20
+
+Thanks to the following for their contributions:
+
+- [@Fangoboyo]
+- [@KiloOscarSix]
+- [@kshitijanurag]
+- [@meditationmind]
+- [@nwerosama]
+- [@Sim-hu]
+- [@vaporoxx]
+
+### Documentation improvements
+
+- [#3521](https://github.com/serenity-rs/serenity/pull/3521) Update docs for `User::global_name`
+- [#3520](https://github.com/serenity-rs/serenity/pull/3520) Document `CacheRef` deadlock risk across await points
+- [#3527](https://github.com/serenity-rs/serenity/pull/3527) Fix `InviteCreateEvent::temporary` doc comment
+- [#3524](https://github.com/serenity-rs/serenity/pull/3524) Update description for `USE_EMBEDDED_ACTIVITIES` permission
+- [#3543](https://github.com/serenity-rs/serenity/pull/3543) Add AI usage guidelines to `CONTRIBUTING.md`
+- [#3625](https://github.com/serenity-rs/serenity/pull/3625) Improve structure and content of `README.md`
+
+### Miscellaneous
+
+- [#3572](https://github.com/serenity-rs/serenity/pull/3572) Make `GuildId::everyone_role` const
+
 ## [0.12.5] - 2025-12-20
 
 This compiles all of the changes that had accumulated since the prior release,
@@ -5601,6 +5626,7 @@ Initial commit.
 
 <!-- COMPARISONS -->
 
+[0.12.6]: https://github.com/serenity-rs/serenity/compare/v0.12.5...v0.12.6
 [0.12.5]: https://github.com/serenity-rs/serenity/compare/v0.12.4...v0.12.5
 [0.12.4]: https://github.com/serenity-rs/serenity/compare/v0.12.3...v0.12.4
 [0.12.3]: https://github.com/serenity-rs/serenity/compare/v0.12.2...v0.12.3
@@ -5739,6 +5765,7 @@ Initial commit.
 [@Erk-]: https://github.com/Erk-
 [@FabseGP]: https://github.com/FabseGP
 [@FallenWarrior2k]: https://github.com/FallenWarrior2k
+[@Fangoboyo]: https://github.com/Fangoboyo
 [@FelixMcFelix]: https://github.com/FelixMcFelix
 [@Flat]: https://github.com/Flat
 [@ForsakenHarmony]: https://github.com/ForsakenHarmony
@@ -5806,6 +5833,7 @@ Initial commit.
 [@SenseiHiraku]: https://github.com/SenseiHiraku
 [@Sergiovan]: https://github.com/Sergiovan
 [@ShashankKumarSaxena]: https://github.com/ShashankKumarSaxena
+[@Sim-hu]: https://github.com/Sim-hu
 [@SimonZehetner]: https://github.com/SimonZehetner
 [@SinsofSloth]: https://github.com/SinsofSloth
 [@Some-Dood]: https://github.com/Some-Dood
@@ -5907,6 +5935,7 @@ Initial commit.
 [@kotx]: https://github.com/kotx
 [@kristopherbullinger]: https://github.com/kristopherbullinger
 [@ks129]: https://github.com/ks129
+[@kshitijanurag]: https://github.com/kshitijanurag
 [@kyranet]: https://github.com/kyranet
 [@lapin-b]: https://github.com/lapin-b
 [@legendofmiracles]: https://github.com/legendofmiracles
@@ -5924,6 +5953,7 @@ Initial commit.
 [@mattico]: https://github.com/mattico
 [@mbenoukaiss]: https://github.com/mbenoukaiss
 [@mdonoughe]: https://github.com/mdonoughe
+[@meditationmind]: https://github.com/meditationmind
 [@megumisonoda]: https://github.com/megumisonoda
 [@mendess]: https://github.com/mendess
 [@merlleu]: https://github.com/merlleu

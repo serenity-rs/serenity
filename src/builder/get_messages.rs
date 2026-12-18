@@ -2,8 +2,6 @@
 use super::Builder;
 #[cfg(feature = "http")]
 use crate::http::{CacheHttp, MessagePagination};
-#[cfg(feature = "http")]
-use crate::internal::prelude::*;
 use crate::model::prelude::*;
 
 /// Builds a request to the API to retrieve messages.

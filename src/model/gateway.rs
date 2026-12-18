@@ -509,7 +509,7 @@ bitflags! {
         /// - GUILD_BAN_REMOVE
         const GUILD_MODERATION = 1 << 2;
         /// Backwards compatibility with old gateway event name. Same as GUILD_MODERATION
-        #[deprecated = "Use [`Self::GUILD_MODERATION`] instead"]
+        #[deprecated(note = "Use [`Self::GUILD_MODERATION`] instead", since = "0.12.0")]
         const GUILD_BANS = 1 << 2;
 
         /// Enables the following gateway events:
@@ -658,7 +658,7 @@ impl GatewayIntents {
     ///
     /// This is the same as calling guild_moderation since Discord changed the name
     #[must_use]
-    #[deprecated = "Use [`Self::guild_moderation`] instead"]
+    #[deprecated(note = "Use [`Self::guild_moderation`] instead", since = "0.12.0")]
     pub const fn guild_bans(self) -> bool {
         #[allow(deprecated)] // this is a deprecated method itself
         self.contains(Self::GUILD_BANS)

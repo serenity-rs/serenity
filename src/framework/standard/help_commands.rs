@@ -48,6 +48,7 @@
 //!
 //! The same can be accomplished with no embeds by substituting `with_embeds` with the [`plain`]
 //! function.
+#![allow(deprecated)]
 
 #[cfg(all(feature = "cache", feature = "http"))]
 use std::{collections::HashSet, fmt::Write};

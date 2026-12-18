@@ -2,8 +2,6 @@
 use super::Builder;
 #[cfg(feature = "http")]
 use crate::http::CacheHttp;
-#[cfg(feature = "http")]
-use crate::internal::prelude::*;
 use crate::model::prelude::*;
 
 /// A builder to create or edit a [`Soundboard`] for use via a number of model methods.

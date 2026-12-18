@@ -109,7 +109,10 @@ pub struct Message {
     /// An array of message snapshots, known as forwarded messages.
     #[serde(default, deserialize_with = "deserialize_snapshots")]
     pub message_snapshots: Vec<MessageSnapshot>,
-    #[cfg_attr(not(ignore_serenity_deprecated), deprecated = "Use interaction_metadata")]
+    #[cfg_attr(
+        not(ignore_serenity_deprecated),
+        deprecated(note = "Use interaction_metadata", since = "0.12.3")
+    )]
     pub interaction: Option<Box<MessageInteraction>>,
     /// Sent if the message is a response to an [`Interaction`].
     ///
@@ -214,7 +217,7 @@ impl Message {
 
     /// A util function for determining whether this message was sent by someone else, or the bot.
     #[cfg(feature = "cache")]
-    #[deprecated = "Check Message::author is equal to Cache::current_user"]
+    #[deprecated(note = "Check Message::author is equal to Cache::current_user", since = "0.12.2")]
     pub fn is_own(&self, cache: impl AsRef<Cache>) -> bool {
         self.author.id == cache.as_ref().current_user().id
     }
@@ -503,7 +506,10 @@ impl Message {
     /// never set for those, which this method relies on.
     #[inline]
     #[must_use]
-    #[deprecated = "Check if guild_id is None if the message is received from the gateway."]
+    #[deprecated(
+        note = "Check if guild_id is None if the message is received from the gateway.",
+        since = "0.12.2"
+    )]
     pub fn is_private(&self) -> bool {
         self.guild_id.is_none()
     }
@@ -818,7 +824,10 @@ impl Message {
     /// [`guild_id`]: Self::guild_id
     #[inline]
     #[allow(deprecated)]
-    #[deprecated = "Use Self::link if Message was recieved via an event, otherwise use MessageId::link to provide the guild_id yourself."]
+    #[deprecated(
+        note = "Use Self::link if Message was recieved via an event, otherwise use MessageId::link to provide the guild_id yourself.",
+        since = "0.12.3"
+    )]
     pub async fn link_ensured(&self, cache_http: impl CacheHttp) -> String {
         self.id.link_ensured(cache_http, self.channel_id, self.guild_id).await
     }
@@ -1292,7 +1301,7 @@ impl MessageId {
     }
 
     /// Same as [`Self::link`] but tries to find the [`GuildId`] if it is not provided.
-    #[deprecated = "Use GuildChannel::guild_id if you have no GuildId"]
+    #[deprecated(note = "Use GuildChannel::guild_id if you have no GuildId", since = "0.12.3")]
     pub async fn link_ensured(
         &self,
         cache_http: impl CacheHttp,

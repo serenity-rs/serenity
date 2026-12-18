@@ -299,7 +299,8 @@ pub struct GuildMembersChunkEvent {
 // Manual impl needed to insert guild_id fields in Member
 impl<'de> Deserialize<'de> for GuildMembersChunkEvent {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> StdResult<Self, D::Error> {
-        let mut event = Self::deserialize(deserializer)?; // calls #[serde(remote)]-generated inherent method
+        let mut event = Self::deserialize(deserializer)?; // calls #[serde(remote)]-generated
+                                                          // inherent method
         event.members.values_mut().for_each(|m| m.guild_id = event.guild_id);
         Ok(event)
     }
@@ -588,7 +589,10 @@ pub struct MessageUpdateEvent {
     pub flags: Option<Option<MessageFlags>>,
     #[serde(default, deserialize_with = "deserialize_some")]
     pub referenced_message: Option<Option<Box<Message>>>,
-    #[cfg_attr(not(ignore_serenity_deprecated), deprecated = "Use interaction_metadata")]
+    #[cfg_attr(
+        not(ignore_serenity_deprecated),
+        deprecated(note = "Use interaction_metadata", since = "0.12.3")
+    )]
     #[serde(default, deserialize_with = "deserialize_some")]
     pub interaction: Option<Option<Box<MessageInteraction>>>,
     pub interaction_metadata: Option<Option<Box<MessageInteractionMetadata>>>,
@@ -673,6 +677,7 @@ impl MessageUpdateEvent {
         if let Some(x) = message_reference { message.message_reference.clone_from(x) }
         if let Some(x) = flags { message.flags.clone_from(x) }
         if let Some(x) = referenced_message { message.referenced_message.clone_from(x) }
+        #[allow(deprecated)]
         if let Some(x) = interaction { message.interaction.clone_from(x) }
         if let Some(x) = interaction_metadata { message.interaction_metadata.clone_from(x) }
         if let Some(x) = thread { message.thread.clone_from(x) }
@@ -697,7 +702,10 @@ pub struct PresenceUpdateEvent {
 }
 
 /// Not officially documented.
-#[cfg_attr(not(ignore_serenity_deprecated), deprecated = "This event doesn't exist")]
+#[cfg_attr(
+    not(ignore_serenity_deprecated),
+    deprecated(note = "This event doesn't exist", since = "0.12.2")
+)]
 #[cfg_attr(feature = "typesize", derive(typesize::derive::TypeSize))]
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(transparent)]
@@ -1162,7 +1170,13 @@ pub struct MessagePollVoteRemoveEvent {
 #[serde(untagged)]
 pub enum GatewayEvent {
     Dispatch(u64, Event),
-    Heartbeat(#[deprecated = "always 0 because it is never provided by the gateway"] u64),
+    Heartbeat(
+        #[deprecated(
+            note = "always 0 because it is never provided by the gateway",
+            since = "0.12.5"
+        )]
+        u64,
+    ),
     Reconnect,
     /// Whether the session can be resumed.
     InvalidateSession(bool),
@@ -1317,7 +1331,11 @@ pub enum Event {
     /// A member's presence state (or username or avatar) has changed
     PresenceUpdate(PresenceUpdateEvent),
     /// The presence list of the user's friends should be replaced entirely
-    #[cfg_attr(not(ignore_serenity_deprecated), deprecated = "This event doesn't exist")]
+    #[cfg_attr(
+        not(ignore_serenity_deprecated),
+        deprecated(note = "This event doesn't exist", since = "0.12.2")
+    )]
+    #[allow(deprecated)]
     PresencesReplace(PresencesReplaceEvent),
     /// A reaction was added to a message.
     ///

@@ -58,7 +58,10 @@ impl ContentSafeOptions {
     /// This option is ignored if the username is a next-gen username, and
     /// therefore does not have a discriminator.
     #[must_use]
-    #[deprecated = "Discriminators are deprecated on the discord side, and this doesn't reflect message rendering behaviour"]
+    #[deprecated(
+        note = "Discriminators are deprecated on the discord side, and this doesn't reflect message rendering behaviour",
+        since = "0.12.5"
+    )]
     pub fn show_discriminator(mut self, b: bool) -> Self {
         self.show_discriminator = b;
 

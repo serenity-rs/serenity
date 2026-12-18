@@ -30,7 +30,6 @@ use super::{
 };
 use crate::builder::{CreateAllowedMentions, CreateAttachment};
 use crate::constants;
-use crate::internal::prelude::*;
 use crate::json::*;
 use crate::model::prelude::*;
 
@@ -657,7 +656,10 @@ impl Http {
     /// ```
     ///
     /// [`Shard`]: crate::gateway::Shard
-    #[deprecated = "This endpoint has been deprecated by Discord and will stop functioning after July 15, 2025. For more information, see: https://docs.discord.com/developers/change-log#deprecating-guild-creation-by-apps"]
+    #[deprecated(
+        note = "This endpoint has been deprecated by Discord and will stop functioning after July 15, 2025. For more information, see: https://docs.discord.com/developers/change-log#deprecating-guild-creation-by-apps",
+        since = "0.12.5"
+    )]
     pub async fn create_guild(&self, map: &Value) -> Result<PartialGuild> {
         self.fire(Request {
             body: Some(to_vec(map)?),

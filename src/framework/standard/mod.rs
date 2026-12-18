@@ -1,6 +1,9 @@
 #![cfg_attr(
     not(ignore_serenity_deprecated),
-    deprecated = "The standard framework is deprecated, and will be removed in 0.13. Please migrate to `poise` for command handling"
+    deprecated(
+        note = "The standard framework is deprecated, and will be removed in 0.13. Please migrate to `poise` for command handling",
+        since = "0.12.1"
+    )
 )]
 #![allow(deprecated)] // Entire framework is deprecated anyway.
 

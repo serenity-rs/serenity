@@ -88,14 +88,14 @@ use super::utils::StrOrInt;
 macro_rules! generate_permissions {
     {$ (
         $(#[doc = $doc:literal])*
-        $(#[deprecated = $deprecated:literal])?
+        $(#[deprecated(note = $deprecated:literal, since = $since:literal)])?
         $perm_upper:ident, $perm_lower:ident, $name:literal = $value:expr
     );*} => {
         bitflags::bitflags! {
             impl Permissions: u64 {
                 $(
                     $(#[doc = $doc])*
-                    $(#[deprecated = $deprecated])*
+                    $(#[deprecated(note = $deprecated, since = $since)])*
                     const $perm_upper = $value;
                 )*
             }
@@ -108,7 +108,7 @@ macro_rules! generate_permissions {
                 #[doc = concat!("[", $name, "]: Self::", stringify!($perm_upper))]
                 #[must_use]
                 $(
-                    #[deprecated = $deprecated]
+                    #[deprecated(note = $deprecated, since = $since)]
                     #[allow(deprecated)]
                 )*
                 pub fn $perm_lower(self) -> bool {
@@ -364,7 +364,7 @@ generate_permissions! {
     /// Allows for editing and deleting emojis, stickers, and soundboard sounds created by all
     /// users.
     MANAGE_GUILD_EXPRESSIONS, manage_guild_expressions, "Manage Guild Expressions" = 1 << 30;
-    #[deprecated = "use `Permissions::MANAGE_GUILD_EXPRESSIONS` instead"]
+    #[deprecated(note = "use `Permissions::MANAGE_GUILD_EXPRESSIONS` instead", since = "0.12.0")]
     MANAGE_EMOJIS_AND_STICKERS, manage_emojis_and_stickers, "Manage Emojis and Stickers" = 1 << 30;
     /// Allows members to use application commands, including slash commands and context menu
     /// commands.

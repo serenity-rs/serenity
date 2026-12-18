@@ -74,7 +74,8 @@ enum_number! {
 // Manual impl needed to insert guild_id into PartialMember
 impl<'de> Deserialize<'de> for Reaction {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> StdResult<Self, D::Error> {
-        let mut reaction = Self::deserialize(deserializer)?; // calls #[serde(remote)]-generated inherent method
+        let mut reaction = Self::deserialize(deserializer)?; // calls #[serde(remote)]-generated
+                                                             // inherent method
         if let (Some(guild_id), Some(member)) = (reaction.guild_id, reaction.member.as_mut()) {
             member.guild_id = guild_id;
         }

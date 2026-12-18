@@ -4,8 +4,6 @@ use super::CreateAttachment;
 #[cfg(feature = "http")]
 use crate::http::CacheHttp;
 #[cfg(feature = "http")]
-use crate::internal::prelude::*;
-#[cfg(feature = "http")]
 use crate::model::prelude::*;
 
 /// [Discord docs](https://docs.discord.com/developers/resources/webhook#create-webhook)

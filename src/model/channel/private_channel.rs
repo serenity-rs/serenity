@@ -159,7 +159,7 @@ impl PrivateChannel {
     #[inline]
     #[must_use]
     #[allow(clippy::unused_self)]
-    #[deprecated = "This always returns false"]
+    #[deprecated(note = "This always returns false", since = "0.12.2")]
     pub fn is_nsfw(&self) -> bool {
         false
     }

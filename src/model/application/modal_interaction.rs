@@ -197,7 +197,8 @@ impl ModalInteraction {
 // Manual impl needed to insert guild_id into resolved Role's
 impl<'de> Deserialize<'de> for ModalInteraction {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> StdResult<Self, D::Error> {
-        let mut interaction = Self::deserialize(deserializer)?; // calls #[serde(remote)]-generated inherent method
+        let mut interaction = Self::deserialize(deserializer)?; // calls #[serde(remote)]-generated
+                                                                // inherent method
         if let (Some(guild_id), Some(member)) = (interaction.guild_id, &mut interaction.member) {
             member.guild_id = guild_id;
             // If `member` is present, `user` wasn't sent and is still filled with default data
