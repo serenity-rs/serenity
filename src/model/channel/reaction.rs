@@ -6,8 +6,6 @@ use std::str::FromStr;
 
 #[cfg(feature = "model")]
 use nonmax::NonMaxU8;
-#[cfg(feature = "http")]
-use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::de::Error as DeError;
 use serde::ser::{Serialize, SerializeMap, Serializer};
 
@@ -303,9 +301,7 @@ impl ReactionType {
             } => {
                 format!("{}:{id}", name.as_deref().unwrap_or_default())
             },
-            ReactionType::Unicode(unicode) => {
-                utf8_percent_encode(unicode, NON_ALPHANUMERIC).to_string()
-            },
+            ReactionType::Unicode(unicode) => unicode.to_string(),
         }
     }
 
