@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::cmp::Ordering;
 #[cfg(doc)]
 use std::fmt::Display as _;
@@ -291,17 +292,14 @@ impl ReactionType {
     /// **Note**: This is mainly for use internally. There is otherwise most likely little use for
     /// it.
     #[must_use]
-    #[cfg(feature = "http")]
-    pub fn as_data(&self) -> String {
+    pub fn as_data(&self) -> Cow<'_, str> {
         match self {
             ReactionType::Custom {
                 id,
                 name,
                 ..
-            } => {
-                format!("{}:{id}", name.as_deref().unwrap_or_default())
-            },
-            ReactionType::Unicode(unicode) => unicode.to_string(),
+            } => format!("{}:{id}", name.as_deref().unwrap_or_default()).into(),
+            ReactionType::Unicode(unicode) => unicode.into(),
         }
     }
 
