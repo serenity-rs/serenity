@@ -1,6 +1,12 @@
 use std::borrow::Cow;
 
+use percent_encoding::{NON_ALPHANUMERIC, PercentEncode, utf8_percent_encode};
+
 use crate::model::id::*;
+
+fn url_encode(text: &str) -> PercentEncode<'_> {
+    utf8_percent_encode(text, NON_ALPHANUMERIC)
+}
 
 /// Used to group requests together for ratelimiting.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -110,15 +116,15 @@ routes! ('a, {
     Some(RatelimitingKind::PathAndId(GenericId::new(channel_id.get())));
 
     ChannelMessageReaction { channel_id: GenericChannelId, message_id: MessageId, user_id: UserId, reaction: &'a str },
-    api!("/channels/{}/messages/{}/reactions/{}/{}", channel_id, message_id, reaction, user_id),
+    api!("/channels/{}/messages/{}/reactions/{}/{}", channel_id, message_id, url_encode(reaction), user_id),
     Some(RatelimitingKind::PathAndId(GenericId::new(channel_id.get())));
 
     ChannelMessageReactionMe { channel_id: GenericChannelId, message_id: MessageId, reaction: &'a str },
-    api!("/channels/{}/messages/{}/reactions/{}/@me", channel_id, message_id, reaction),
+    api!("/channels/{}/messages/{}/reactions/{}/@me", channel_id, message_id, url_encode(reaction)),
     Some(RatelimitingKind::PathAndId(GenericId::new(channel_id.get())));
 
     ChannelMessageReactionEmoji { channel_id: GenericChannelId, message_id: MessageId, reaction: &'a str },
-    api!("/channels/{}/messages/{}/reactions/{}", channel_id, message_id, reaction),
+    api!("/channels/{}/messages/{}/reactions/{}", channel_id, message_id, url_encode(reaction)),
     Some(RatelimitingKind::PathAndId(GenericId::new(channel_id.get())));
 
     ChannelMessageReactions { channel_id: GenericChannelId, message_id: MessageId },
@@ -390,7 +396,7 @@ routes! ('a, {
     Some(RatelimitingKind::Path);
 
     Invite { code: &'a str },
-    api!("/invites/{}", code),
+    api!("/invites/{}", url_encode(code)),
     Some(RatelimitingKind::Path);
 
     OAuth2Token,
