@@ -137,13 +137,50 @@ macro_rules! button_and_select_menu_convenience_methods {
         /// automatically.
         pub fn button(mut $self, button: super::CreateButton<'a>) -> Self {
             let rows = $self$(.$components_path)+.get_or_insert_with(Cow::default).to_mut();
-            let row_with_space_left = rows.last_mut().and_then(|row| match row {
-                super::CreateComponent::ActionRow(super::CreateActionRow::Buttons(buttons)) if buttons.len() < 5 => Some(buttons.to_mut()),
-                _ => None,
-            });
-            match row_with_space_left {
-                Some(row) => row.push(button),
-                None => rows.push(super::CreateComponent::ActionRow(super::CreateActionRow::buttons(vec![button]))),
+            if let Some(row) = rows.last_mut()
+                && let super::CreateComponent::ActionRow(create_action_row) = row
+                && let super::CreateActionRow { components, .. } = create_action_row
+                && components.len() < 5
+                && components
+                    .first()
+                    .is_some_and(|c| matches!(c, super::CreateActionRowComponent::ButtonVariant(_)))
+            {
+                components
+                    .to_mut()
+                    .push(super::CreateActionRowComponent::ButtonVariant(button.into()));
+            } else {
+                rows.push(super::CreateComponent::ActionRow(super::CreateActionRow::buttons(
+                    vec![button],
+                )));
+            }
+            $self
+        }
+
+        /// Adds a clickable overflow menu to this message.
+        ///
+        /// Convenience method that wraps [`Self::components`]. Arranges menus in action rows
+        /// automatically.
+        ///
+        /// **Note**: You must set the [`IS_COMPONENTS_V2`] flag or this will error on send.
+        ///
+        /// [`IS_COMPONENTS_V2`]: crate::model::channel::MessageFlags::IS_COMPONENTS_V2
+        pub fn overflow_menu(mut $self, overflow_menu: super::CreateOverflowMenu<'a>) -> Self {
+            let rows = $self$(.$components_path)+.get_or_insert_with(Cow::default).to_mut();
+            if let Some(row) = rows.last_mut()
+                && let super::CreateComponent::ActionRow(create_action_row) = row
+                && let super::CreateActionRow { components, .. } = create_action_row
+                && components.len() < 5
+                && components
+                    .first()
+                    .is_some_and(|c| matches!(c, super::CreateActionRowComponent::ButtonVariant(_)))
+            {
+                components
+                    .to_mut()
+                    .push(super::CreateActionRowComponent::ButtonVariant(overflow_menu.into()));
+            } else {
+                rows.push(super::CreateComponent::ActionRow(
+                    super::CreateActionRow::button_variants(vec![overflow_menu.into()])
+                ));
             }
             $self
         }
@@ -156,7 +193,9 @@ macro_rules! button_and_select_menu_convenience_methods {
             $self$(.$components_path)+
                 .get_or_insert_with(Cow::default)
                 .to_mut()
-                .push(super::CreateComponent::ActionRow(super::CreateActionRow::SelectMenu(select_menu)));
+                .push(super::CreateComponent::ActionRow(super::CreateActionRow::select_menu(
+                    select_menu,
+                )));
             $self
         }
     };
