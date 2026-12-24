@@ -1,8 +1,9 @@
 use std::borrow::Cow;
 use std::env::consts;
-use std::io::{Error as IoError, ErrorKind, Read};
+use std::io::{Error as IoError, ErrorKind, Read, Write};
 use std::time::{Duration, SystemTime};
 
+use base64::engine::{Config, Engine};
 use base64::prelude::BASE64_STANDARD;
 use base64::write::EncoderWriter;
 use flate2::read::ZlibDecoder;
@@ -22,12 +23,7 @@ use tokio_tungstenite::tungstenite::protocol::{
     CloseFrame as TungsteniteCloseFrame,
     WebSocketConfig,
 };
-use tokio_tungstenite::{
-    MaybeTlsStream,
-    WebSocketStream,
-    client_async_tls_with_config,
-    connect_async_with_config,
-};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, client_async_tls_with_config};
 #[cfg(feature = "tracing_instrument")]
 use tracing::instrument;
 use tracing::{debug, trace, warn};
@@ -163,8 +159,6 @@ impl Compression {
                 decoder,
                 compressed,
             } => {
-                use std::io::Write;
-
                 const ZLIB_SUFFIX: [u8; 4] = [0x00, 0x00, 0xFF, 0xFF];
 
                 compressed.extend_from_slice(slice);
@@ -190,8 +184,6 @@ impl Compression {
             Compression::Zstd {
                 decoder,
             } => {
-                use std::io::Write;
-
                 decoder.get_mut().clear();
                 decoder.write_all(slice).map_err(|why| {
                     warn!("Err decompressing bytes: {why:?}");
@@ -228,7 +220,7 @@ impl From<TransportCompression> for Compression {
 }
 
 pub struct WsClient {
-    stream: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    stream: WebSocketStream<MaybeTlsStream<MaybeTlsStream<TcpStream>>>,
     compression: Compression,
 }
 
@@ -252,14 +244,16 @@ impl WsClient {
             config
         };
 
-        let (stream, _) = match proxy {
-            Some(proxy) => {
-                let tunnel = Self::connect_through_proxy(&url, proxy).await?;
-                client_async_tls_with_config(url, tunnel, Some(config), None).await
-            },
-            None => connect_async_with_config(url, Some(config), false).await,
-        }
-        .map_err(transport_err_to_lib)?;
+        let (Some(host), Some(port)) = (url.host(), url.port_or_known_default()) else {
+            return Err(Error::Gateway(GatewayError::BuildingUrl));
+        };
+        let stream = match proxy {
+            Some(proxy) => Self::connect_through_proxy(host, port, proxy).await?,
+            None => MaybeTlsStream::Plain(Self::connect_tcp(host, port).await?),
+        };
+        let (stream, _) = client_async_tls_with_config(url, stream, Some(config), None)
+            .await
+            .map_err(transport_err_to_lib)?;
 
         Ok(Self {
             stream,
@@ -267,26 +261,30 @@ impl WsClient {
         })
     }
 
-    async fn connect_through_proxy(target: &Url, proxy: &Url) -> Result<TcpStream> {
-        if proxy.scheme() != "http" {
-            return Err(Error::Io(IoError::new(
-                ErrorKind::Unsupported,
-                "only HTTP proxies are supported",
-            )));
-        }
-        if proxy.password().is_some() {
+    async fn connect_through_proxy(
+        target_host: Host<&str>,
+        target_port: u16,
+        proxy: &Url,
+    ) -> Result<MaybeTlsStream<TcpStream>> {
+        let tls = match proxy.scheme() {
+            "http" => false,
+            "https" => true,
+            _ => {
+                return Err(Error::Io(IoError::new(
+                    ErrorKind::Unsupported,
+                    "only HTTP and HTTPS proxies are supported",
+                )));
+            },
+        };
+        if !tls && proxy.password().is_some() {
             return Err(Error::Io(IoError::new(
                 ErrorKind::Unsupported,
                 "password authentication over HTTP is unsupported",
             )));
         }
 
-        let (Some(target_host), Some(target_port), Some(proxy_host), Some(proxy_port)) = (
-            target.host(),
-            target.port_or_known_default(),
-            proxy.host(),
-            proxy.port_or_known_default(),
-        ) else {
+        let (Some(proxy_host), Some(proxy_port)) = (proxy.host(), proxy.port_or_known_default())
+        else {
             return Err(Error::Gateway(GatewayError::BuildingUrl));
         };
 
@@ -294,25 +292,35 @@ impl WsClient {
         let mut request = Request::connect(&authority).header(HOST, &authority);
 
         let username = proxy.username();
-        if !username.is_empty() {
-            use std::io::Write;
-
-            let mut header = "Basic ".as_bytes().to_vec();
+        let password = proxy.password();
+        if !username.is_empty() || password.is_some() {
+            let prefix = "Basic ".as_bytes();
             let username_bytes = Cow::from(percent_decode_str(username));
+            let password_bytes = Cow::from(percent_decode_str(password.unwrap_or_default()));
+            let data_len = username_bytes.len() + password_bytes.len() + 1;
+
+            let engine = BASE64_STANDARD;
+            let header_size = base64::encoded_len(data_len, engine.config().encode_padding())
+                .and_then(|len| len.checked_add(prefix.len()))
+                .expect("buffer capacity overflow");
+
+            let mut header = Vec::with_capacity(header_size);
+            header.extend_from_slice(prefix);
             {
-                let mut encoder = EncoderWriter::new(&mut header, &BASE64_STANDARD);
+                let mut encoder = EncoderWriter::new(&mut header, &engine);
                 encoder.write_all(&username_bytes)?;
                 encoder.write_all(b":")?;
+                encoder.write_all(&password_bytes)?;
                 encoder.finish()?;
             }
             request = request.header(PROXY_AUTHORIZATION, header);
         }
         let request = request.body(String::new()).map_err(IoError::other)?;
 
-        let stream = match proxy_host {
-            Host::Domain(domain) => TcpStream::connect((domain, proxy_port)).await?,
-            Host::Ipv4(ip) => TcpStream::connect((ip, proxy_port)).await?,
-            Host::Ipv6(ip) => TcpStream::connect((ip, proxy_port)).await?,
+        let stream = if tls {
+            Self::connect_tls(proxy_host, proxy_port).await?
+        } else {
+            MaybeTlsStream::Plain(Self::connect_tcp(proxy_host, proxy_port).await?)
         };
         let (mut sender, conn) =
             http1::handshake(TokioIo::new(stream)).await.map_err(IoError::other)?;
@@ -331,13 +339,65 @@ impl WsClient {
 
         let upgraded = hyper::upgrade::on(response).await.map_err(IoError::other)?;
         let parts = upgraded
-            .downcast::<TokioIo<TcpStream>>()
+            .downcast::<TokioIo<MaybeTlsStream<TcpStream>>>()
             .map_err(|_| IoError::other("unexpected stream type after proxy upgrade"))?;
         if !parts.read_buf.is_empty() {
             return Err(Error::Io(IoError::other("proxy sent data before the tunnel was used")));
         }
 
         Ok(parts.io.into_inner())
+    }
+
+    async fn connect_tcp(host: Host<&str>, port: u16) -> Result<TcpStream> {
+        let stream = match host {
+            Host::Domain(domain) => TcpStream::connect((domain, port)).await?,
+            Host::Ipv4(ip) => TcpStream::connect((ip, port)).await?,
+            Host::Ipv6(ip) => TcpStream::connect((ip, port)).await?,
+        };
+
+        Ok(stream)
+    }
+
+    #[cfg(feature = "native_tls_backend")]
+    async fn connect_tls(host: Host<&str>, port: u16) -> Result<MaybeTlsStream<TcpStream>> {
+        use tokio_native_tls::{TlsConnector, native_tls};
+
+        let server_name = match host {
+            Host::Domain(domain) => Cow::from(domain),
+            Host::Ipv4(ip) => Cow::from(ip.to_string()),
+            Host::Ipv6(ip) => Cow::from(ip.to_string()),
+        };
+
+        let tcp = Self::connect_tcp(host, port).await?;
+        let connector = native_tls::TlsConnector::new().map_err(IoError::other)?;
+        let tls = TlsConnector::from(connector)
+            .connect(&server_name, tcp)
+            .await
+            .map_err(IoError::other)?;
+
+        Ok(MaybeTlsStream::NativeTls(tls))
+    }
+
+    #[cfg(not(feature = "native_tls_backend"))]
+    async fn connect_tls(host: Host<&str>, port: u16) -> Result<MaybeTlsStream<TcpStream>> {
+        use std::sync::Arc;
+
+        use rustls_platform_verifier::ConfigVerifierExt as _;
+        use tokio_rustls::TlsConnector;
+        use tokio_rustls::rustls::ClientConfig;
+        use tokio_rustls::rustls::pki_types::ServerName;
+
+        let server_name = match host {
+            Host::Domain(domain) => ServerName::try_from(domain).map_err(IoError::other)?,
+            Host::Ipv4(ip) => ServerName::from(ip),
+            Host::Ipv6(ip) => ServerName::from(ip),
+        };
+
+        let config = Arc::new(ClientConfig::with_platform_verifier().map_err(IoError::other)?);
+        let tcp = Self::connect_tcp(host, port).await?;
+        let tls = TlsConnector::from(config).connect(server_name.to_owned(), tcp).await?;
+
+        Ok(MaybeTlsStream::Rustls(tls))
     }
 
     pub(crate) async fn recv_json(&mut self) -> Result<Option<GatewayEvent>> {
