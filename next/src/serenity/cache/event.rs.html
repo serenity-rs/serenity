@@ -88,7 +88,7 @@
 <a href=#88 id=88 data-nosnippet>88</a>}
 <a href=#89 id=89 data-nosnippet>89</a>
 <a href=#90 id=90 data-nosnippet>90</a><span class="kw">impl </span>CacheUpdate <span class="kw">for </span>ChannelPinsUpdateEvent {
-<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">type </span>Output = std::convert::Infallible;
+<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">type </span>Output = !;
 <a href=#92 id=92 data-nosnippet>92</a>
 <a href=#93 id=93 data-nosnippet>93</a>    <span class="kw">fn </span>update(<span class="kw-2">&amp;</span><span class="self">self</span>, cache: <span class="kw-2">&amp;</span>Cache) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>::Output&gt; {
 <a href=#94 id=94 data-nosnippet>94</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(guild_id) = <span class="self">self</span>.guild_id
@@ -161,7 +161,7 @@
 <a href=#161 id=161 data-nosnippet>161</a>}
 <a href=#162 id=162 data-nosnippet>162</a>
 <a href=#163 id=163 data-nosnippet>163</a><span class="kw">impl </span>CacheUpdate <span class="kw">for </span>GuildEmojisUpdateEvent {
-<a href=#164 id=164 data-nosnippet>164</a>    <span class="kw">type </span>Output = std::convert::Infallible;
+<a href=#164 id=164 data-nosnippet>164</a>    <span class="kw">type </span>Output = !;
 <a href=#165 id=165 data-nosnippet>165</a>
 <a href=#166 id=166 data-nosnippet>166</a>    <span class="kw">fn </span>update(<span class="kw-2">&amp;</span><span class="self">self</span>, cache: <span class="kw-2">&amp;</span>Cache) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>::Output&gt; {
 <a href=#167 id=167 data-nosnippet>167</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(<span class="kw-2">mut </span>guild) = cache.guilds.get_mut(<span class="kw-2">&amp;</span><span class="self">self</span>.guild_id) {
@@ -173,7 +173,7 @@
 <a href=#173 id=173 data-nosnippet>173</a>}
 <a href=#174 id=174 data-nosnippet>174</a>
 <a href=#175 id=175 data-nosnippet>175</a><span class="kw">impl </span>CacheUpdate <span class="kw">for </span>GuildMemberAddEvent {
-<a href=#176 id=176 data-nosnippet>176</a>    <span class="kw">type </span>Output = std::convert::Infallible;
+<a href=#176 id=176 data-nosnippet>176</a>    <span class="kw">type </span>Output = !;
 <a href=#177 id=177 data-nosnippet>177</a>
 <a href=#178 id=178 data-nosnippet>178</a>    <span class="kw">fn </span>update(<span class="kw-2">&amp;</span><span class="self">self</span>, cache: <span class="kw-2">&amp;</span>Cache) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>::Output&gt; {
 <a href=#179 id=179 data-nosnippet>179</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(<span class="kw-2">mut </span>guild) = cache.guilds.get_mut(<span class="kw-2">&amp;</span><span class="self">self</span>.member.guild_id) {
@@ -268,7 +268,7 @@
 <a href=#268 id=268 data-nosnippet>268</a>}
 <a href=#269 id=269 data-nosnippet>269</a>
 <a href=#270 id=270 data-nosnippet>270</a><span class="kw">impl </span>CacheUpdate <span class="kw">for </span>GuildMembersChunkEvent {
-<a href=#271 id=271 data-nosnippet>271</a>    <span class="kw">type </span>Output = std::convert::Infallible;
+<a href=#271 id=271 data-nosnippet>271</a>    <span class="kw">type </span>Output = !;
 <a href=#272 id=272 data-nosnippet>272</a>
 <a href=#273 id=273 data-nosnippet>273</a>    <span class="kw">fn </span>update(<span class="kw-2">&amp;</span><span class="self">self</span>, cache: <span class="kw-2">&amp;</span>Cache) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>::Output&gt; {
 <a href=#274 id=274 data-nosnippet>274</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(<span class="kw-2">mut </span>g) = cache.guilds.get_mut(<span class="kw-2">&amp;</span><span class="self">self</span>.guild_id) {
@@ -280,7 +280,7 @@
 <a href=#280 id=280 data-nosnippet>280</a>}
 <a href=#281 id=281 data-nosnippet>281</a>
 <a href=#282 id=282 data-nosnippet>282</a><span class="kw">impl </span>CacheUpdate <span class="kw">for </span>GuildRoleCreateEvent {
-<a href=#283 id=283 data-nosnippet>283</a>    <span class="kw">type </span>Output = std::convert::Infallible;
+<a href=#283 id=283 data-nosnippet>283</a>    <span class="kw">type </span>Output = !;
 <a href=#284 id=284 data-nosnippet>284</a>
 <a href=#285 id=285 data-nosnippet>285</a>    <span class="kw">fn </span>update(<span class="kw-2">&amp;</span><span class="self">self</span>, cache: <span class="kw-2">&amp;</span>Cache) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>::Output&gt; {
 <a href=#286 id=286 data-nosnippet>286</a>        cache.guilds.get_mut(<span class="kw-2">&amp;</span><span class="self">self</span>.role.guild_id).map(|<span class="kw-2">mut </span>g| g.roles.insert(<span class="self">self</span>.role.clone()));
@@ -324,7 +324,7 @@
 <a href=#324 id=324 data-nosnippet>324</a>}
 <a href=#325 id=325 data-nosnippet>325</a>
 <a href=#326 id=326 data-nosnippet>326</a><span class="kw">impl </span>CacheUpdate <span class="kw">for </span>GuildStickersUpdateEvent {
-<a href=#327 id=327 data-nosnippet>327</a>    <span class="kw">type </span>Output = std::convert::Infallible;
+<a href=#327 id=327 data-nosnippet>327</a>    <span class="kw">type </span>Output = !;
 <a href=#328 id=328 data-nosnippet>328</a>
 <a href=#329 id=329 data-nosnippet>329</a>    <span class="kw">fn </span>update(<span class="kw-2">&amp;</span><span class="self">self</span>, cache: <span class="kw-2">&amp;</span>Cache) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>::Output&gt; {
 <a href=#330 id=330 data-nosnippet>330</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(<span class="kw-2">mut </span>guild) = cache.guilds.get_mut(<span class="kw-2">&amp;</span><span class="self">self</span>.guild_id) {
@@ -336,7 +336,7 @@
 <a href=#336 id=336 data-nosnippet>336</a>}
 <a href=#337 id=337 data-nosnippet>337</a>
 <a href=#338 id=338 data-nosnippet>338</a><span class="kw">impl </span>CacheUpdate <span class="kw">for </span>GuildUpdateEvent {
-<a href=#339 id=339 data-nosnippet>339</a>    <span class="kw">type </span>Output = std::convert::Infallible;
+<a href=#339 id=339 data-nosnippet>339</a>    <span class="kw">type </span>Output = !;
 <a href=#340 id=340 data-nosnippet>340</a>
 <a href=#341 id=341 data-nosnippet>341</a>    <span class="kw">fn </span>update(<span class="kw-2">&amp;</span><span class="self">self</span>, cache: <span class="kw-2">&amp;</span>Cache) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>::Output&gt; {
 <a href=#342 id=342 data-nosnippet>342</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(<span class="kw-2">mut </span>guild) = cache.guilds.get_mut(<span class="kw-2">&amp;</span><span class="self">self</span>.guild.id) {
@@ -569,7 +569,7 @@
 <a href=#569 id=569 data-nosnippet>569</a>}
 <a href=#570 id=570 data-nosnippet>570</a>
 <a href=#571 id=571 data-nosnippet>571</a><span class="kw">impl </span>CacheUpdate <span class="kw">for </span>ThreadListSyncEvent {
-<a href=#572 id=572 data-nosnippet>572</a>    <span class="kw">type </span>Output = std::convert::Infallible;
+<a href=#572 id=572 data-nosnippet>572</a>    <span class="kw">type </span>Output = !;
 <a href=#573 id=573 data-nosnippet>573</a>
 <a href=#574 id=574 data-nosnippet>574</a>    <span class="kw">fn </span>update(<span class="kw-2">&amp;</span><span class="self">self</span>, cache: <span class="kw-2">&amp;</span>Cache) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>::Output&gt; {
 <a href=#575 id=575 data-nosnippet>575</a>        <span class="kw">let </span><span class="kw-2">mut </span>guild = cache.guilds.get_mut(<span class="kw-2">&amp;</span><span class="self">self</span>.guild_id)<span class="question-mark">?</span>;
@@ -691,7 +691,7 @@
 <a href=#691 id=691 data-nosnippet>691</a>}
 <a href=#692 id=692 data-nosnippet>692</a>
 <a href=#693 id=693 data-nosnippet>693</a><span class="kw">impl </span>CacheUpdate <span class="kw">for </span>GuildScheduledEventCreateEvent {
-<a href=#694 id=694 data-nosnippet>694</a>    <span class="kw">type </span>Output = std::convert::Infallible;
+<a href=#694 id=694 data-nosnippet>694</a>    <span class="kw">type </span>Output = !;
 <a href=#695 id=695 data-nosnippet>695</a>
 <a href=#696 id=696 data-nosnippet>696</a>    <span class="kw">fn </span>update(<span class="kw-2">&amp;</span><span class="self">self</span>, cache: <span class="kw-2">&amp;</span>Cache) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>::Output&gt; {
 <a href=#697 id=697 data-nosnippet>697</a>        update_guild_event(cache, <span class="kw-2">&amp;</span><span class="self">self</span>.event);

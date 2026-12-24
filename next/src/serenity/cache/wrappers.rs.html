@@ -54,7 +54,7 @@
 <a href=#54 id=54 data-nosnippet>54</a><span class="attr">#[cfg(feature = <span class="string">"typesize"</span>)]
 <a href=#55 id=55 data-nosnippet>55</a></span><span class="kw">impl</span>&lt;K: Eq + Hash + TypeSize, V: TypeSize&gt; TypeSize <span class="kw">for </span>MaybeMap&lt;K, V&gt; {
 <a href=#56 id=56 data-nosnippet>56</a>    <span class="kw">fn </span>extra_size(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; usize {
-<a href=#57 id=57 data-nosnippet>57</a>        <span class="self">self</span>.<span class="number">0</span>.as_ref().map(DashMap::extra_size).unwrap_or_default()
+<a href=#57 id=57 data-nosnippet>57</a>        <span class="self">self</span>.<span class="number">0</span>.as_ref().map_or_default(DashMap::extra_size)
 <a href=#58 id=58 data-nosnippet>58</a>    }
 <a href=#59 id=59 data-nosnippet>59</a>
 <a href=#60 id=60 data-nosnippet>60</a>    <span class="macro">typesize::if_typesize_details!</span> {

@@ -497,14 +497,14 @@
 <a href=#497 id=497 data-nosnippet>497</a>    </span><span class="kw">fn </span>test_parse_header_errors() {
 <a href=#498 id=498 data-nosnippet>498</a>        <span class="kw">let </span>headers = headers();
 <a href=#499 id=499 data-nosnippet>499</a>
-<a href=#500 id=500 data-nosnippet>500</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(
+<a href=#500 id=500 data-nosnippet>500</a>        <span class="macro">assert_matches!</span>(
 <a href=#501 id=501 data-nosnippet>501</a>            parse_header::&lt;i64&gt;(<span class="kw-2">&amp;</span>headers, <span class="string">"x-bad-num"</span>).unwrap_err(),
 <a href=#502 id=502 data-nosnippet>502</a>            Error::Http(HttpError::RateLimitI64F64)
-<a href=#503 id=503 data-nosnippet>503</a>        ));
-<a href=#504 id=504 data-nosnippet>504</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(
+<a href=#503 id=503 data-nosnippet>503</a>        );
+<a href=#504 id=504 data-nosnippet>504</a>        <span class="macro">assert_matches!</span>(
 <a href=#505 id=505 data-nosnippet>505</a>            parse_header::&lt;i64&gt;(<span class="kw-2">&amp;</span>headers, <span class="string">"x-bad-unicode"</span>).unwrap_err(),
 <a href=#506 id=506 data-nosnippet>506</a>            Error::Http(HttpError::RateLimitUtf8)
-<a href=#507 id=507 data-nosnippet>507</a>        ));
+<a href=#507 id=507 data-nosnippet>507</a>        );
 <a href=#508 id=508 data-nosnippet>508</a>    }
 <a href=#509 id=509 data-nosnippet>509</a>}
 </code></pre></div></section></main></body></html>

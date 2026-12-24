@@ -213,34 +213,36 @@
 <a href=#213 id=213 data-nosnippet>213</a>
 <a href=#214 id=214 data-nosnippet>214</a><span class="attr">#[cfg(test)]
 <a href=#215 id=215 data-nosnippet>215</a></span><span class="kw">mod </span>tests {
-<a href=#216 id=216 data-nosnippet>216</a>    <span class="kw">use super</span>::{DISCORD_EPOCH, MAX_DISCORD_ID_MILLIS, Timestamp, TimestampOutOfRange};
+<a href=#216 id=216 data-nosnippet>216</a>    <span class="kw">use </span>std::assert_matches;
 <a href=#217 id=217 data-nosnippet>217</a>
-<a href=#218 id=218 data-nosnippet>218</a>    <span class="attr">#[test]
-<a href=#219 id=219 data-nosnippet>219</a>    </span><span class="kw">fn </span>from_unix_timestamp() {
-<a href=#220 id=220 data-nosnippet>220</a>        <span class="kw">let </span>timestamp = Timestamp::from_unix_timestamp(<span class="number">1462015105</span>).unwrap();
-<a href=#221 id=221 data-nosnippet>221</a>        <span class="macro">assert_eq!</span>(timestamp.unix_timestamp(), <span class="number">1462015105</span>);
-<a href=#222 id=222 data-nosnippet>222</a>        <span class="macro">assert_eq!</span>(timestamp.to_string(), <span class="string">"2016-04-30T11:18:25Z"</span>);
-<a href=#223 id=223 data-nosnippet>223</a>    }
-<a href=#224 id=224 data-nosnippet>224</a>
-<a href=#225 id=225 data-nosnippet>225</a>    <span class="attr">#[test]
-<a href=#226 id=226 data-nosnippet>226</a>    </span><span class="kw">fn </span>test_try_as_discord_id() {
-<a href=#227 id=227 data-nosnippet>227</a>        <span class="comment">// https://docs.discord.com/developers/reference#convert-snowflake-to-datetime
-<a href=#228 id=228 data-nosnippet>228</a>        </span><span class="kw">let </span>timestamp = Timestamp::from_millis(<span class="number">1462015105796</span>).unwrap();
-<a href=#229 id=229 data-nosnippet>229</a>        <span class="kw">let </span>as_discord_id = timestamp.try_as_discord_id().unwrap();
-<a href=#230 id=230 data-nosnippet>230</a>        <span class="macro">assert_eq!</span>(as_discord_id, <span class="number">175928847298985984</span>);
-<a href=#231 id=231 data-nosnippet>231</a>
-<a href=#232 id=232 data-nosnippet>232</a>        <span class="kw">let </span>too_early = Timestamp::from_millis((DISCORD_EPOCH - <span class="number">1</span>) <span class="kw">as </span>i64).unwrap();
-<a href=#233 id=233 data-nosnippet>233</a>        <span class="kw">let </span>result = too_early.try_as_discord_id();
-<a href=#234 id=234 data-nosnippet>234</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Err</span>(TimestampOutOfRange)));
-<a href=#235 id=235 data-nosnippet>235</a>
-<a href=#236 id=236 data-nosnippet>236</a>        <span class="kw">let </span>too_late = Timestamp::from_millis((MAX_DISCORD_ID_MILLIS + <span class="number">1</span>) <span class="kw">as </span>i64).unwrap();
-<a href=#237 id=237 data-nosnippet>237</a>        <span class="kw">let </span>result = too_late.try_as_discord_id();
-<a href=#238 id=238 data-nosnippet>238</a>        <span class="macro">assert!</span>(<span class="macro">matches!</span>(result, <span class="prelude-val">Err</span>(TimestampOutOfRange)));
-<a href=#239 id=239 data-nosnippet>239</a>
-<a href=#240 id=240 data-nosnippet>240</a>        <span class="comment">// The Discord epoch itself should be a valid conversion, and should produce an id of 0.
-<a href=#241 id=241 data-nosnippet>241</a>        </span><span class="kw">let </span>just_right = Timestamp::from_millis(DISCORD_EPOCH <span class="kw">as </span>i64).unwrap();
-<a href=#242 id=242 data-nosnippet>242</a>        <span class="kw">let </span>zero = just_right.try_as_discord_id().unwrap();
-<a href=#243 id=243 data-nosnippet>243</a>        <span class="macro">assert_eq!</span>(zero, <span class="number">0</span>);
-<a href=#244 id=244 data-nosnippet>244</a>    }
-<a href=#245 id=245 data-nosnippet>245</a>}
+<a href=#218 id=218 data-nosnippet>218</a>    <span class="kw">use super</span>::{DISCORD_EPOCH, MAX_DISCORD_ID_MILLIS, Timestamp, TimestampOutOfRange};
+<a href=#219 id=219 data-nosnippet>219</a>
+<a href=#220 id=220 data-nosnippet>220</a>    <span class="attr">#[test]
+<a href=#221 id=221 data-nosnippet>221</a>    </span><span class="kw">fn </span>from_unix_timestamp() {
+<a href=#222 id=222 data-nosnippet>222</a>        <span class="kw">let </span>timestamp = Timestamp::from_unix_timestamp(<span class="number">1462015105</span>).unwrap();
+<a href=#223 id=223 data-nosnippet>223</a>        <span class="macro">assert_eq!</span>(timestamp.unix_timestamp(), <span class="number">1462015105</span>);
+<a href=#224 id=224 data-nosnippet>224</a>        <span class="macro">assert_eq!</span>(timestamp.to_string(), <span class="string">"2016-04-30T11:18:25Z"</span>);
+<a href=#225 id=225 data-nosnippet>225</a>    }
+<a href=#226 id=226 data-nosnippet>226</a>
+<a href=#227 id=227 data-nosnippet>227</a>    <span class="attr">#[test]
+<a href=#228 id=228 data-nosnippet>228</a>    </span><span class="kw">fn </span>test_try_as_discord_id() {
+<a href=#229 id=229 data-nosnippet>229</a>        <span class="comment">// https://docs.discord.com/developers/reference#convert-snowflake-to-datetime
+<a href=#230 id=230 data-nosnippet>230</a>        </span><span class="kw">let </span>timestamp = Timestamp::from_millis(<span class="number">1462015105796</span>).unwrap();
+<a href=#231 id=231 data-nosnippet>231</a>        <span class="kw">let </span>as_discord_id = timestamp.try_as_discord_id().unwrap();
+<a href=#232 id=232 data-nosnippet>232</a>        <span class="macro">assert_eq!</span>(as_discord_id, <span class="number">175928847298985984</span>);
+<a href=#233 id=233 data-nosnippet>233</a>
+<a href=#234 id=234 data-nosnippet>234</a>        <span class="kw">let </span>too_early = Timestamp::from_millis((DISCORD_EPOCH - <span class="number">1</span>) <span class="kw">as </span>i64).unwrap();
+<a href=#235 id=235 data-nosnippet>235</a>        <span class="kw">let </span>result = too_early.try_as_discord_id();
+<a href=#236 id=236 data-nosnippet>236</a>        <span class="macro">assert_matches!</span>(result, <span class="prelude-val">Err</span>(TimestampOutOfRange));
+<a href=#237 id=237 data-nosnippet>237</a>
+<a href=#238 id=238 data-nosnippet>238</a>        <span class="kw">let </span>too_late = Timestamp::from_millis((MAX_DISCORD_ID_MILLIS + <span class="number">1</span>) <span class="kw">as </span>i64).unwrap();
+<a href=#239 id=239 data-nosnippet>239</a>        <span class="kw">let </span>result = too_late.try_as_discord_id();
+<a href=#240 id=240 data-nosnippet>240</a>        <span class="macro">assert_matches!</span>(result, <span class="prelude-val">Err</span>(TimestampOutOfRange));
+<a href=#241 id=241 data-nosnippet>241</a>
+<a href=#242 id=242 data-nosnippet>242</a>        <span class="comment">// The Discord epoch itself should be a valid conversion, and should produce an id of 0.
+<a href=#243 id=243 data-nosnippet>243</a>        </span><span class="kw">let </span>just_right = Timestamp::from_millis(DISCORD_EPOCH <span class="kw">as </span>i64).unwrap();
+<a href=#244 id=244 data-nosnippet>244</a>        <span class="kw">let </span>zero = just_right.try_as_discord_id().unwrap();
+<a href=#245 id=245 data-nosnippet>245</a>        <span class="macro">assert_eq!</span>(zero, <span class="number">0</span>);
+<a href=#246 id=246 data-nosnippet>246</a>    }
+<a href=#247 id=247 data-nosnippet>247</a>}
 </code></pre></div></section></main></body></html>
